@@ -1,0 +1,11 @@
+{
+  "name": "@revoka/demo-demo-hotel",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js"
+  },
+  "dependencies": { "@revoka/core": "0.0.1" },
+  "license": "MIT"
+}

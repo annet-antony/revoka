@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://revoka.dev/schemas/receipt.schema.json",
+  "title": "Revoka Receipt (one link in a hash chain)",
+  "$comment": "TODO: decide canonical JSON (e.g. RFC 8785 JCS) before hashing.",
+  "type": "object",
+  "required": ["v", "seq", "prevHash", "at", "event", "actor"],
+  "properties": {
+    "v": { "const": "revoka.receipt/0.1" },
+    "seq": { "type": "integer", "minimum": 0 },
+    "prevHash": { "type": "string", "description": "SHA-256 (base64url) of previous receipt, or 'GENESIS'" },
+    "at": { "type": "integer" },
+    "event": { "enum": ["lock.signed", "check.passed", "check.failed", "action.done", "bond.issued", "undo.requested", "undo.done", "freeze.on", "freeze.off"] },
+    "actor": { "enum": ["user", "agent", "site", "worker"] },
+    "ref": { "type": "string", "description": "jti / bondId this receipt is about" },
+    "data": { "type": "object" }
+  }
+}

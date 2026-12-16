@@ -1,0 +1,14 @@
+name = "revoka-worker"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# TODO: create a KV namespace for Freeze state + seen jti:
+#   npx wrangler kv namespace create REVOKA_STATE
+# then paste the id below.
+# [[kv_namespaces]]
+# binding = "REVOKA_STATE"
+# id = "TODO"
+
+# Secrets (never in this file):
+#   npx wrangler secret put REVOKA_SIGNING_JWK
+#   npx wrangler secret put DEFAULT_MODEL_API_KEY

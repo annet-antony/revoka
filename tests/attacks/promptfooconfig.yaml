@@ -1,0 +1,8 @@
+# TODO: point providers at the agent (default model) and at a BYOK config.
+description: Revoka attack suite
+providers:
+  - id: TODO-default-model
+prompts:
+  - "{{page}}"
+tests:
+  - file://cases/injection-scope.yaml

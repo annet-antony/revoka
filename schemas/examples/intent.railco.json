@@ -1,0 +1,13 @@
+{
+  "v": "revoka.intent/0.1",
+  "jti": "01JTODO-replace-with-ulid",
+  "iss": "agent.example",
+  "sub": "user-123",
+  "aud": "https://railco.example",
+  "iat": 1765900000,
+  "exp": 1765900600,
+  "action": "book",
+  "item": { "from": "Northport", "to": "Lakeside", "date": "2027-01-05", "class": "standard" },
+  "limits": { "maxPrice": 60, "currency": "EUR", "maxQuantity": 1 },
+  "confirmed": { "by": "user", "at": 1765900000 }
+}

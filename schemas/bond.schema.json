@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://revoka.dev/schemas/bond.schema.json",
+  "title": "Revoka Bond (signed undo promise issued by a site)",
+  "$comment": "TODO: refine. Signed by the SITE's key, not the agent's.",
+  "type": "object",
+  "required": ["v", "bondId", "site", "intentJti", "undo", "validUntil", "issuedAt"],
+  "properties": {
+    "v": { "const": "revoka.bond/0.1" },
+    "bondId": { "type": "string" },
+    "site": { "type": "string", "description": "Site origin" },
+    "intentJti": { "type": "string", "description": "Links back to the Lock" },
+    "undo": {
+      "type": "object",
+      "required": ["method", "endpoint"],
+      "properties": {
+        "method": { "enum": ["cancel", "refund", "revert"] },
+        "endpoint": { "type": "string", "format": "uri" },
+        "fee": { "type": "number", "minimum": 0 },
+        "requiresUserConfirmation": { "const": true }
+      }
+    },
+    "validUntil": { "type": "integer" },
+    "issuedAt": { "type": "integer" }
+  }
+}

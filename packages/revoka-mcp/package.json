@@ -1,0 +1,10 @@
+{
+  "name": "@revoka/mcp",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "src/server.js",
+  "bin": { "revoka-mcp": "src/server.js" },
+  "scripts": { "start": "node src/server.js" },
+  "dependencies": { "@revoka/core": "0.0.1" },
+  "license": "MIT"
+}

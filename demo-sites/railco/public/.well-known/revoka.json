@@ -1,0 +1,6 @@
+{
+  "$comment": "TODO: site's public keys (for verifying Bonds) and accepted Revoka versions",
+  "site": "RailCo (demo)",
+  "accepts": ["revoka.intent/0.1"],
+  "jwks": { "keys": [] }
+}

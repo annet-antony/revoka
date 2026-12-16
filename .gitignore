@@ -1,0 +1,30 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+build/
+.wrangler/
+coverage/
+
+# secrets: NEVER commit keys or env files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+keys/
+.dev.vars
+
+# test output
+promptfoo-output/
+tests/attacks/output/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log

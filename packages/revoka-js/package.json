@@ -1,0 +1,12 @@
+{
+  "name": "@revoka/core",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": { ".": "./src/index.js" },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {},
+  "license": "MIT"
+}

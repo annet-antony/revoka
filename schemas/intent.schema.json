@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://revoka.dev/schemas/intent.schema.json",
+  "title": "Revoka Intent (payload of a Revoka Lock)",
+  "$comment": "TODO: refine fields. This is the JWS payload the user confirms and the Worker signs (EdDSA).",
+  "type": "object",
+  "required": ["v", "jti", "iss", "sub", "aud", "iat", "exp", "action", "limits", "confirmed"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": "revoka.intent/0.1" },
+    "jti": { "type": "string", "description": "Unique id, used to stop replay" },
+    "iss": { "type": "string", "description": "Agent official domain, e.g. agent.example" },
+    "sub": { "type": "string", "description": "Pseudonymous user id" },
+    "aud": { "type": "string", "description": "Receiving site origin, e.g. https://railco.example" },
+    "iat": { "type": "integer" },
+    "exp": { "type": "integer" },
+    "action": { "type": "string", "enum": ["book", "cancel", "modify"] },
+    "item": {
+      "type": "object",
+      "$comment": "TODO: per-site details (route/date for RailCo, room/nights for Demo Hotel)"
+    },
+    "limits": {
+      "type": "object",
+      "required": ["maxPrice", "currency", "maxQuantity"],
+      "properties": {
+        "maxPrice": { "type": "number", "minimum": 0 },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "maxQuantity": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "confirmed": {
+      "type": "object",
+      "required": ["by", "at"],
+      "properties": {
+        "by": { "const": "user" },
+        "at": { "type": "integer" }
+      }
+    }
+  }
+}

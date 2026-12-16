@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://revoka.dev/schemas/closure-certificate.schema.json",
+  "title": "Revoka Closure Certificate (bond settled: undone or expired)",
+  "$comment": "TODO",
+  "type": "object",
+  "required": ["v", "bondId", "outcome", "closedAt"],
+  "properties": {
+    "v": { "const": "revoka.closure/0.1" },
+    "bondId": { "type": "string" },
+    "outcome": { "enum": ["undone", "expired", "kept"] },
+    "closedAt": { "type": "integer" },
+    "receiptHash": { "type": "string", "description": "Hash of the final receipt in the chain" }
+  }
+}
