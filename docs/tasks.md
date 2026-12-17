@@ -8,18 +8,18 @@ Tick a box when it is done. ✅ = already done.
 - [x] ✅ Challenge checklist (`docs/challenge-checklist.md`)
 - [x] ✅ RailCo as an agentic site, passing the checker locally
 - [x] ✅ RailCo restyled
-- [ ] 0.1 `git push` the two local commits (7111d83, e21a4fe)
+- [x] ✅ 0.1 `git push` the two local commits (7111d83, e21a4fe)
 
-## Phase 1: Revoka Lock, the core idea (17 to 21 Dec)
-- [ ] 1.1 `scripts/gen-keys.mjs`: make a dev Ed25519 keypair in `keys/`
-- [ ] 1.2 `scripts/validate-schemas.mjs`: check `schemas/examples/*` with Ajv
-- [ ] 1.3 Write `docs/spec-lock.md` (purpose, format, what a site must check)
-- [ ] 1.4 `packages/revoka-js/src/lock.js`: `signLock` + `verifyLock` (signature, `aud`, `exp`, replayed `jti`)
-- [ ] 1.5 Turn the 5 lock `todo` tests into real tests
-- [ ] 1.6 Browser build of `@revoka/core` that RailCo's page can import
-- [ ] 1.7 RailCo: "Confirm intent" step makes a Lock (route, date, max price, max passengers) before the agent can book
-- [ ] 1.8 RailCo `bookTicket` refuses without a valid Lock, or when the booking is outside the Lock's limits
-- [ ] 1.9 Re-run `check_site.mjs`: still PASS
+## Phase 1: Revoka Lock, the core idea (done 17 Dec)
+- [x] ✅ 1.1 `scripts/gen-keys.mjs`: make a dev Ed25519 keypair in `keys/`
+- [x] ✅ 1.2 `scripts/validate-schemas.mjs`: check `schemas/examples/*` with Ajv
+- [x] ✅ 1.3 Write `docs/spec-lock.md` (purpose, format, what a site must check)
+- [x] ✅ 1.4 `packages/revoka-js/src/lock.js`: `signLock` + `verifyLock` (signature, `aud`, `exp`, replayed `jti`)
+- [x] ✅ 1.5 Turn the 5 lock `todo` tests into real tests
+- [x] ✅ 1.6 Browser build of `@revoka/core` that RailCo's page can import
+- [x] ✅ 1.7 RailCo: "Confirm intent" step makes a Lock (route, date, max price, max passengers) before the agent can book
+- [x] ✅ 1.8 RailCo `bookTicket` refuses without a valid Lock, or when the booking is outside the Lock's limits
+- [x] ✅ 1.9 Re-run `check_site.mjs`: still PASS
 
 ## Phase 2: Receipts + Worker (22 to 27 Dec)
 - [ ] 2.1 `receipts.js`: hash chain (`hashReceipt`, `appendReceipt`, `verifyChain`) + tests

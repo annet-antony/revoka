@@ -7,9 +7,19 @@
 // Bookings live in page memory only. Refreshing the page clears them. Nothing is paid
 // and no real train is booked: RailCo is a made-up company.
 import { RailCoData } from "./railco-data.js";
+import { verifyLock, withinLock } from "../vendor/revoka-core.js";
+import { wallet } from "./revoka-wallet.js";
 
 export class RailCoPage {
-  constructor() {
+  /**
+   * site: this site's origin, which every Lock's "aud" must match.
+   * lockWallet: where Locks and their public key come from (the demo wallet).
+   */
+  constructor({ site = "https://railco.example", lockWallet = wallet } = {}) {
+    this.site = site;
+    this.wallet = lockWallet;
+    /** Lock ids already used for a booking: a Lock books once (no replay). */
+    this.usedLocks = new Set();
     /** Bookings made in this tab. */
     this.bookings = [];
     /** The last search the page shows, or null. */
@@ -171,6 +181,110 @@ export class RailCoPage {
     return code;
   }
 
+  // ---------------------------------------------------------------- Revoka Lock
+
+  /**
+   * Ask the wallet for a Lock. The runtime has ALREADY shown the visitor the limits and
+   * they confirmed, because request_booking_lock is marked irreversible.
+   */
+  async requestBookingLock(args) {
+    const { from, to, date, maxPassengers, maxPriceEuros } = args || {};
+    const search = this.searchTrains(from, to, date);
+    if (!search.ok) {
+      return search;
+    }
+    if (!Number.isInteger(maxPassengers) || maxPassengers < 1 || maxPassengers > RailCoData.MAX_PASSENGERS) {
+      return { ok: false, field: "maxPassengers", reason: `Passengers must be 1 to ${RailCoData.MAX_PASSENGERS}.` };
+    }
+    if (typeof maxPriceEuros !== "number" || maxPriceEuros <= 0) {
+      return { ok: false, field: "maxPriceEuros", reason: "Give the most the visitor will pay in total, in euros." };
+    }
+    const lock = await this.wallet.issueLock({
+      site: this.site,
+      action: "book",
+      item: { from, to, date },
+      maxPrice: maxPriceEuros,
+      currency: "EUR",
+      maxQuantity: maxPassengers,
+    });
+    this.lastLock = lock;
+    this.render();
+    return lock;
+  }
+
+  /**
+   * Read-only check of an agent booking against its Lock, without the signature (the
+   * dialog needs an answer at once). agentBookTicket repeats every check with the
+   * signature before it books.
+   */
+  checkLockFit(args) {
+    const entry = this.wallet.getLock(args?.lockId);
+    if (!entry) {
+      return { ok: false, field: "lockId", reason: "No Revoka Lock with that id. Ask the visitor to confirm the booking limits first (website_request_booking_lock)." };
+    }
+    if (this.usedLocks.has(args.lockId)) {
+      return { ok: false, field: "lockId", reason: "This Revoka Lock was already used for a booking. Ask the visitor to confirm new limits." };
+    }
+    const check = this.checkBooking(args);
+    if (!check.ok) {
+      return check;
+    }
+    return this.fitsLock(entry.payload, check);
+  }
+
+  /** Does a checked booking fit inside a Lock's item and limits? */
+  fitsLock(payload, check) {
+    if (payload.exp * 1000 <= Date.now()) {
+      return { ok: false, field: "lockId", reason: "The Revoka Lock has expired. Ask the visitor to confirm the limits again." };
+    }
+    const item = payload.item || {};
+    if (item.from !== check.train.from || item.to !== check.train.to || item.date !== check.date) {
+      return { ok: false, field: "trainId", reason: `The Revoka Lock allows ${item.from} → ${item.to} on ${item.date} only.` };
+    }
+    const fit = withinLock(payload, { type: "book", price: check.totalCents / 100, currency: "EUR", quantity: check.passengers });
+    if (!fit.ok) {
+      return { ok: false, field: "lockId", reason: `Blocked by Revoka Lock: ${fit.reason}` };
+    }
+    return { ...check, lock: { id: payload.jti, limits: payload.limits, expires: new Date(payload.exp * 1000).toISOString() } };
+  }
+
+  /**
+   * Book for the AGENT. Needs a valid Revoka Lock: signature, this site, not expired,
+   * confirmed by the user, not used before, and the booking inside its limits.
+   */
+  async agentBookTicket(args) {
+    const entry = this.wallet.getLock(args?.lockId);
+    if (!entry) {
+      return { ok: false, field: "lockId", reason: "No Revoka Lock with that id. Nothing was booked." };
+    }
+    let payload;
+    try {
+      // A copy of the used set: the Lock counts as used only once the booking succeeds.
+      payload = await verifyLock(entry.token, (kid) => this.wallet.publicKeyFor(kid), {
+        expectedSite: this.site,
+        seenJti: new Set(this.usedLocks),
+      });
+    } catch (error) {
+      return { ok: false, field: "lockId", reason: `Revoka Lock refused: ${error.message} Nothing was booked.` };
+    }
+    const check = this.checkBooking(args);
+    if (!check.ok) {
+      return check;
+    }
+    const fit = this.fitsLock(payload, check);
+    if (!fit.ok) {
+      return { ...fit, reason: `${fit.reason} Nothing was booked.` };
+    }
+    const result = this.bookTicket(args);
+    if (result.ok) {
+      this.usedLocks.add(payload.jti);
+      result.booking.lockId = payload.jti;
+      this.lastBooking.lockId = payload.jti;
+      this.render();
+    }
+    return result;
+  }
+
   // ---------------------------------------------------------------- rendering
 
   /** Draw the results and ticket panels. Does nothing outside a browser (Node tests). */
@@ -180,6 +294,7 @@ export class RailCoPage {
     }
     PageView.renderResults(this.lastSearch);
     PageView.renderTicket(this.lastBooking);
+    PageView.renderLock(this.lastLock);
   }
 }
 
@@ -372,6 +487,31 @@ class PageView {
     return wrap;
   }
 
+  static renderLock(lock) {
+    const box = document.querySelector("#lock");
+    if (!box) {
+      return;
+    }
+    box.replaceChildren();
+    if (!lock) {
+      box.textContent = "No Revoka Lock yet. When you ask the assistant to book, it first asks you to confirm your limits.";
+      return;
+    }
+    const list = document.createElement("dl");
+    const used = App.page.usedLocks.has(lock.lockId);
+    const rows = {
+      "Allows": `book ${lock.item.from} → ${lock.item.to} on ${lock.item.date}`,
+      "Up to": `${lock.limits.maxQuantity} passenger(s), €${lock.limits.maxPrice.toFixed(2)} in total`,
+      "Valid until": new Date(lock.expiresAt).toLocaleTimeString(),
+      "Status": used ? "Used for a booking" : "Ready, signed by you",
+      "Lock id": lock.lockId,
+    };
+    for (const [k, v] of Object.entries(rows)) {
+      list.append(PageView.el("dt", "", k), PageView.el("dd", "", v));
+    }
+    box.append(list);
+  }
+
   static renderTicket(booking) {
     const box = document.querySelector("#ticket");
     box.replaceChildren();
@@ -386,6 +526,7 @@ class PageView {
       "Date and time": `${booking.date}, ${booking.depart} → ${booking.arrive}`,
       "Passengers": `${booking.passengers} (lead: ${booking.name})`,
       "Total": booking.total,
+      "Protected by": booking.lockId ? `Revoka Lock ${booking.lockId.slice(0, 8)}…` : "Booked by you on this page",
     };
     for (const [k, v] of Object.entries(rows)) {
       list.append(PageView.el("dt", "", k), PageView.el("dd", "", v));
@@ -396,7 +537,9 @@ class PageView {
 
 /** The one page object. site-actions.js and site.js import it from this same URL. */
 export class App {
-  static page = new RailCoPage();
+  static page = new RailCoPage({
+    site: typeof location !== "undefined" ? location.origin : "https://railco.example",
+  });
 }
 
 if (typeof document !== "undefined") {

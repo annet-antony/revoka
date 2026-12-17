@@ -5,7 +5,7 @@
       "name": "railco",
       "front_man": "railco_assistant",
       "hocon": "./railco.network.json",
-      "description": "Ask about RailCo trains, times and fares, search a date, and book a ticket that you confirm first.",
+      "description": "Ask about RailCo trains, times and fares, and book a ticket inside limits you sign with a Revoka Lock.",
       "tags": [
         "agentified-website",
         "revoka-demo"
@@ -72,6 +72,7 @@
     "agentTools": [
       "get_railco_state",
       "search_trains",
+      "request_booking_lock",
       "book_ticket"
     ]
   }

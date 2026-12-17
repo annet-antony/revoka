@@ -12,6 +12,7 @@ class SiteActions {
   static registerActions(actions) {
     actions.register(SiteActions.readStateAction());
     actions.register(SiteActions.searchTrainsAction());
+    actions.register(SiteActions.requestLockAction());
     actions.register(SiteActions.bookTicketAction());
   }
 
@@ -52,17 +53,45 @@ class SiteActions {
     };
   }
 
+  static requestLockAction() {
+    return {
+      name: "request_booking_lock",
+      description: "Ask the visitor to confirm their booking limits: route, date, most passengers and most they will pay in total. The browser shows them the limits; if they agree, their Revoka wallet signs a Revoka Lock. Call it before any booking, with only values the visitor gave. Returns lockId, which website_book_ticket needs.",
+      // Irreversible here means: the visitor must confirm in a dialog before it runs.
+      effect: "irreversible",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["from", "to", "date", "maxPassengers", "maxPriceEuros"],
+        properties: {
+          from: SiteActions.stationField("Departure station."),
+          to: SiteActions.stationField("Arrival station."),
+          date: SiteActions.dateField("Travel date as YYYY-MM-DD."),
+          maxPassengers: { type: "integer", minimum: 1, maximum: 4, description: "Most passengers the visitor wants to book." },
+          maxPriceEuros: { type: "number", minimum: 1, description: "Most the visitor will pay in total, in euros. Ask them; never guess." },
+        },
+      },
+      execute: (args) => App.page.requestBookingLock(args),
+    };
+  }
+
   static bookTicketAction() {
     return {
       name: "book_ticket",
-      description: "Book seats on one RailCo train on one date. First ask the visitor for any missing train, date, number of passengers or lead passenger name; never choose them yourself. The browser asks the visitor to confirm with the real total. Nothing is paid online. Returns the booking with its code, or ok false with a reason and nothing booked.",
+      description: "Book seats on one RailCo train on one date, inside the visitor's Revoka Lock (lockId). First ask the visitor for any missing train, date, number of passengers or lead passenger name; never choose them yourself. The browser asks the visitor to confirm with the real total. Nothing is paid online. Returns the booking with its code, or ok false with a reason and nothing booked.",
       // "irreversible" makes the runtime open a confirmation dialog before execute runs.
       effect: "irreversible",
       inputSchema: {
         type: "object",
         additionalProperties: false,
-        required: ["trainId", "date", "passengers", "name"],
+        required: ["lockId", "trainId", "date", "passengers", "name"],
         properties: {
+          lockId: {
+            type: "string",
+            minLength: 1,
+            maxLength: 64,
+            description: "The lockId from website_request_booking_lock. Without a valid Revoka Lock the site books nothing.",
+          },
           trainId: {
             type: "string",
             enum: RailCoData.trainIds(),
@@ -83,7 +112,7 @@ class SiteActions {
           },
         },
       },
-      execute: (args) => App.page.bookTicket(args),
+      execute: (args) => App.page.agentBookTicket(args),
     };
   }
 }

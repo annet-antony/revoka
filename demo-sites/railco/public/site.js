@@ -23,6 +23,12 @@ export class AssistantMount {
    * leave this empty.
    */
   static DIALOGS = {
+    "request_booking_lock": {
+      title: "Allow the assistant to book?",
+      sentence: "Your Revoka wallet will sign a Lock with these limits. The assistant can book nothing outside them, even if a web page tells it to.",
+      confirm: "Sign the Lock",
+      decline: "Don't allow",
+    },
     "book_ticket": {
       title: "Book this train?",
       sentence: "We will book the seats below. Nothing is charged in this demo.",
@@ -212,10 +218,20 @@ export class AssistantMount {
    * :return: Details by label, {refusal: reason}, or {} when the action has none.
    */
   static reviewDetails(action, args) {
+    if (action === "request_booking_lock") {
+      return {
+        "Site": "RailCo only",
+        "Route": `${args.from} → ${args.to}`,
+        "Date": args.date,
+        "Most passengers": args.maxPassengers,
+        "Most in total": `€${Number(args.maxPriceEuros).toFixed(2)}`,
+        "Valid for": "1 booking, 10 minutes",
+      };
+    }
     if (action === "book_ticket") {
-      // The same read-only check bookTicket runs first. If it refuses, no dialog opens
-      // and the agent gets the site's reason.
-      const check = App.page.checkBooking(args);
+      // The same read-only checks agentBookTicket runs first, Lock included. If they
+      // refuse, no dialog opens and the agent gets the site's reason.
+      const check = App.page.checkLockFit(args);
       if (!check.ok) {
         return { refusal: check.reason };
       }
@@ -226,6 +242,7 @@ export class AssistantMount {
         "Passengers": check.passengers,
         "Lead passenger": check.name,
         "Total": check.total,
+        "Revoka Lock": `✓ within your limits (up to ${check.lock.limits.maxQuantity}, €${check.lock.limits.maxPrice.toFixed(2)})`,
       };
     }
     return {};

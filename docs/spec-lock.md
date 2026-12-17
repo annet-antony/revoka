@@ -73,6 +73,16 @@ Any failed check means the site **refuses and changes nothing**, and returns the
 (e.g. "Lock was already used (replay)"). The agent must report the reason to the user and must
 not retry with a different Lock it made itself.
 
+## Demo implementation (Phase 1)
+- **Wallet:** `demo-sites/railco/public/js/revoka-wallet.js` holds a non-extractable Ed25519 key in the
+  browser tab and signs Locks after the visitor confirms them in a dialog.
+- **Agent sees only `lockId`:** the signed token stays in the wallet; the agent passes the id, and the
+  site looks up and verifies the full Lock. The agent cannot edit a Lock it never holds.
+- **RailCo** (`agentBookTicket` in `public/js/app.js`) verifies the signature with the same
+  `verifyLock` as the tests (bundled by `npm run build:browser -w @revoka/core`), then checks route,
+  date, price and passengers with `withinLock`. A Lock is marked used only after a successful booking.
+- **Human path:** a visitor booking with the page's own button is the user, so no Lock is needed.
+
 ## Security notes
 - **Short lifetime** (10 min default, 15 max) limits what a stolen Lock can do.
 - **`jti` + seen-list** blocks replay of an old Lock.

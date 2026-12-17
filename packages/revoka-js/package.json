@@ -7,7 +7,8 @@
     ".": "./src/index.js"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "build:browser": "esbuild src/browser.js --bundle --format=esm --platform=browser --target=es2022 --outfile=../../demo-sites/railco/public/vendor/revoka-core.js"
   },
   "dependencies": {
     "jose": "^6.3.1"

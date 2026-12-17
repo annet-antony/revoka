@@ -95,9 +95,10 @@ main { padding-top: 24px; padding-bottom: 64px; }
 .route-time { background: var(--rc-navy); color: #fff; font-weight: 700; border-radius: 4px; padding: 4px 8px; font-size: .9rem; white-space: nowrap; }
 
 /* Ticket */
-#ticket dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 20px; margin: 0; }
-#ticket dt { color: var(--rc-muted); }
-#ticket dd { margin: 0; font-weight: 600; }
+#ticket dl, #lock dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 20px; margin: 0; }
+#ticket dt, #lock dt { color: var(--rc-muted); }
+#ticket dd, #lock dd { margin: 0; font-weight: 600; }
+.lock-panel { border-left: 6px solid var(--rc-teal); }
 .fine { color: var(--rc-muted); font-size: .9rem; }
 .footer { background: var(--rc-deep); color: #cfe3f5; padding: 22px 0; font-size: .9rem; }
 
