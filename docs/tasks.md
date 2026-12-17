@@ -1,0 +1,62 @@
+# Revoka: task list to submission
+
+Deadline: **11 Jan 2027, 17:00 Rome**. Target: submit by **11 Jan, 12:00**.
+Tick a box when it is done. ✅ = already done.
+
+## Phase 0: Foundations (done)
+- [x] ✅ Scaffold, GitHub repo, CI
+- [x] ✅ Challenge checklist (`docs/challenge-checklist.md`)
+- [x] ✅ RailCo as an agentic site, passing the checker locally
+- [x] ✅ RailCo restyled
+- [ ] 0.1 `git push` the two local commits (7111d83, e21a4fe)
+
+## Phase 1: Revoka Lock, the core idea (17 to 21 Dec)
+- [ ] 1.1 `scripts/gen-keys.mjs`: make a dev Ed25519 keypair in `keys/`
+- [ ] 1.2 `scripts/validate-schemas.mjs`: check `schemas/examples/*` with Ajv
+- [ ] 1.3 Write `docs/spec-lock.md` (purpose, format, what a site must check)
+- [ ] 1.4 `packages/revoka-js/src/lock.js`: `signLock` + `verifyLock` (signature, `aud`, `exp`, replayed `jti`)
+- [ ] 1.5 Turn the 5 lock `todo` tests into real tests
+- [ ] 1.6 Browser build of `@revoka/core` that RailCo's page can import
+- [ ] 1.7 RailCo: "Confirm intent" step makes a Lock (route, date, max price, max passengers) before the agent can book
+- [ ] 1.8 RailCo `bookTicket` refuses without a valid Lock, or when the booking is outside the Lock's limits
+- [ ] 1.9 Re-run `check_site.mjs`: still PASS
+
+## Phase 2: Receipts + Worker (22 to 27 Dec)
+- [ ] 2.1 `receipts.js`: hash chain (`hashReceipt`, `appendReceipt`, `verifyChain`) + tests
+- [ ] 2.2 RailCo shows a "Receipts" panel (lock signed → booked)
+- [ ] 2.3 Cloudflare account + `wrangler login`
+- [ ] 2.4 Worker: `/.well-known/revoka.json` (public keys), `/lock/sign`, `/health`
+- [ ] 2.5 Worker: default-model router `/api/llm` that adds our key server-side, so visitors without a key can chat (manifest `publisher_funded: true`)
+- [ ] 2.6 Worker: Freeze state in KV (`GET/POST /freeze/:sub`)
+- [ ] 2.7 Deploy the Worker and RailCo to https (Cloudflare Pages)
+- [ ] 2.8 `check_site.mjs` against the **deployed** RailCo: PASS
+
+## Phase 3: Bonds, undo and Demo Hotel (28 Dec to 3 Jan)
+- [ ] 3.1 `bonds.js`: `issueBond`, `verifyBond`, `closeBond` + tests
+- [ ] 3.2 RailCo returns a signed Bond with each booking; `cancel_booking` action (irreversible, asks first) closes it with a closure certificate
+- [ ] 3.3 Demo Hotel as a second agentic site (copy RailCo's structure: hotel data, rooms, book, cancel)
+- [ ] 3.4 Demo Hotel also requires a Lock and returns a Bond
+- [ ] 3.5 Link the two sites as partners (RailCo can ask Demo Hotel and the reverse, with the consent card)
+- [ ] 3.6 Revoka Check: a site fetches the agent's public keys from its official domain before trusting a Lock
+- [ ] 3.7 Revoka Freeze button: one click, both sites refuse new actions
+- [ ] 3.8 "Undo my trip" flow: list live Bonds, undo each with confirmation, show closure certificates
+
+## Phase 4: Polish and extras (4 to 7 Jan)
+- [ ] 4.1 BYOK settings tested with at least 2 providers; key never logged or stored server-side
+- [ ] 4.2 `revoka-mcp` server (propose intent, list bonds, undo, freeze, receipts): the shared tool for "Potential Impact"
+- [ ] 4.3 Cedar policy check in the sites (optional if time is short)
+- [ ] 4.4 Design pass on both sites (mobile layout, empty states, error messages)
+- [ ] 4.5 Fill all 5 spec docs and the threat model
+
+## Phase 5: Safety tests (8 to 9 Jan)
+- [ ] 5.1 Promptfoo attacks: hidden page text, scope creep (10 tickets), replayed Lock, fake agent, tampered receipt
+- [ ] 5.2 gitleaks + Semgrep clean
+- [ ] 5.3 Final `check_site.mjs` on both deployed sites, with a real model key: PASS; paste output in the checklist
+
+## Phase 6: Submission (10 to 11 Jan)
+- [ ] 6.1 README: what Revoka is, how to run in 5 minutes, architecture picture
+- [ ] 6.2 Record the video (< 2 min, your own voice, made-up brands only), upload to YouTube as public
+- [ ] 6.3 Screenshots
+- [ ] 6.4 Devpost text description (problem, solution, how it uses the spec)
+- [ ] 6.5 Otari email + one problem/improvement sentence (if Otari is used)
+- [ ] 6.6 Submit on Devpost by 11 Jan 12:00 Rome
