@@ -187,26 +187,52 @@ RailCoData.timeNow = function timeNow(now = new Date()) {
   return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 };
 
-/** The page's own form handlers. Kept apart from the operations above. */
+/** The page's own form handlers and drawing. Kept apart from the operations above. */
 class PageView {
+  /** Route cards: made-up journeys, each opens a search. */
+  static ROUTES = [
+    { from: "Northport", to: "Lakeside", img: "img/route-lake.svg" },
+    { from: "Northport", to: "Kestrel Bay", img: "img/route-bay.svg" },
+    { from: "Lakeside", to: "Ashford Vale", img: "img/route-vale.svg" },
+  ];
+
   static start() {
     const form = document.querySelector("#search-form");
-    const from = form.elements.from;
-    const to = form.elements.to;
+    const { from, to, date, passengers } = form.elements;
     for (const station of RailCoData.STATIONS) {
       from.append(new Option(station, station));
       to.append(new Option(station, station));
     }
+    for (let n = 1; n <= RailCoData.MAX_PASSENGERS; n++) {
+      passengers.append(new Option(`${n} adult${n > 1 ? "s" : ""}`, String(n)));
+    }
     to.value = "Lakeside";
-    form.elements.date.value = RailCoData.today();
-    form.elements.date.min = RailCoData.today();
+    date.value = RailCoData.today();
+    date.min = RailCoData.today();
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      const result = App.page.searchTrains(from.value, to.value, form.elements.date.value);
-      PageView.showError("#search-error", result);
+      PageView.search();
+    });
+    document.querySelector("#swap").addEventListener("click", () => {
+      [from.value, to.value] = [to.value, from.value];
     });
     document.querySelector("#results").addEventListener("submit", PageView.onBook);
     document.querySelector("#cancellation-rule").textContent = RailCoData.CANCELLATION_RULE;
+    document.querySelector("#station-list").textContent = RailCoData.STATIONS.join(", ");
+    PageView.renderRoutes();
+  }
+
+  static search() {
+    const form = document.querySelector("#search-form");
+    const result = App.page.searchTrains(form.elements.from.value, form.elements.to.value, form.elements.date.value);
+    PageView.showError("#search-error", result);
+    if (result.ok) {
+      document.querySelector("#results-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  static passengers() {
+    return Number(document.querySelector("#search-form").elements.passengers.value) || 1;
   }
 
   static onBook(event) {
@@ -227,7 +253,11 @@ class PageView {
     // The page's own button asks too: every booking needs the visitor's confirmation.
     const sure = window.confirm(`Book ${check.train.id} ${check.train.from} → ${check.train.to} on ${check.date} at ${check.train.depart} for ${check.passengers} passenger(s), ${check.total}?`);
     if (sure) {
-      PageView.showError(`#err-${args.trainId}`, App.page.bookTicket(args));
+      const result = App.page.bookTicket(args);
+      PageView.showError(`#err-${args.trainId}`, result);
+      if (result.ok) {
+        document.querySelector("#ticket-heading").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     }
   }
 
@@ -238,48 +268,102 @@ class PageView {
     }
   }
 
+  static el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text !== undefined) {
+      node.textContent = text;
+    }
+    return node;
+  }
+
+  static renderRoutes() {
+    const grid = document.querySelector("#route-grid");
+    grid.replaceChildren();
+    for (const route of PageView.ROUTES) {
+      const trains = RailCoData.TRAINS.filter((t) => t.from === route.from && t.to === route.to);
+      const cheapest = Math.min(...trains.map((t) => t.priceCents));
+      const first = trains[0];
+      const card = PageView.el("button", "route-card");
+      card.type = "button";
+      card.setAttribute("aria-label", `Search ${route.from} to ${route.to}`);
+      const photo = PageView.el("div", "route-photo");
+      const img = PageView.el("img");
+      img.src = route.img;
+      img.alt = "";
+      const badge = PageView.el("span", "route-badge");
+      const mark = PageView.el("img");
+      mark.src = "img/railco-mark.svg";
+      mark.alt = "";
+      badge.append(mark);
+      photo.append(img, badge);
+      const body = PageView.el("div", "route-body");
+      const text = PageView.el("div");
+      text.append(
+        PageView.el("p", "route-name", `${route.from} to ${route.to}`),
+        PageView.el("p", "route-from", `from ${RailCoData.euros(cheapest)}`),
+      );
+      body.append(text, PageView.el("span", "route-time", PageView.duration(first)));
+      card.append(photo, body);
+      card.addEventListener("click", () => {
+        const form = document.querySelector("#search-form");
+        form.elements.from.value = route.from;
+        form.elements.to.value = route.to;
+        PageView.search();
+      });
+      grid.append(card);
+    }
+  }
+
+  static duration(train) {
+    const [dh, dm] = train.depart.split(":").map(Number);
+    const [ah, am] = train.arrive.split(":").map(Number);
+    const mins = ah * 60 + am - (dh * 60 + dm);
+    return mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`;
+  }
+
   static renderResults(search) {
+    const panel = document.querySelector("#results-panel");
     const box = document.querySelector("#results");
     box.replaceChildren();
+    panel.hidden = !search;
     if (!search) {
       return;
     }
-    const heading = document.createElement("h3");
-    heading.textContent = `${search.from} → ${search.to}, ${search.date}`;
-    box.append(heading);
+    box.append(PageView.el("p", "results-head", `${search.from} → ${search.to} · ${search.date}`));
     if (!search.trains.length) {
-      const p = document.createElement("p");
-      p.textContent = "No direct RailCo train runs between these stations.";
-      box.append(p);
+      box.append(PageView.el("p", "", "No direct RailCo train runs between these stations."));
       return;
     }
     for (const t of search.trains) {
-      const card = document.createElement("form");
-      card.className = "train";
+      const card = PageView.el("form", "train");
       card.dataset.train = t.trainId;
-      const info = document.createElement("p");
-      const strong = document.createElement("strong");
-      strong.textContent = `${t.depart} → ${t.arrive}`;
-      info.append(strong, ` · ${t.trainId} · ${t.pricePerPassenger} per passenger · ${t.seatsLeft} seats left`);
+      const info = PageView.el("div");
+      info.append(
+        PageView.el("div", "train-time", `${t.depart} → ${t.arrive}`),
+        PageView.el("div", "train-meta", `${t.trainId} · ${t.seatsLeft} seats left`),
+        PageView.el("div", "train-price", `${t.pricePerPassenger} per passenger`),
+      );
+      const inputs = PageView.el("div", "row2");
       const pax = PageView.field("Passengers", "number", "passengers");
-      pax.querySelector("input").min = 1;
-      pax.querySelector("input").max = RailCoData.MAX_PASSENGERS;
-      pax.querySelector("input").value = 1;
-      const name = PageView.field("Lead passenger", "text", "name");
-      const button = document.createElement("button");
-      button.textContent = `Book ${t.trainId}`;
-      const err = document.createElement("p");
-      err.className = "error";
+      const paxInput = pax.querySelector("input");
+      paxInput.min = 1;
+      paxInput.max = RailCoData.MAX_PASSENGERS;
+      paxInput.value = PageView.passengers();
+      inputs.append(pax, PageView.field("Lead passenger", "text", "name"));
+      const button = PageView.el("button", "", `Book ${t.trainId}`);
+      const err = PageView.el("p", "error");
       err.id = `err-${t.trainId}`;
       err.setAttribute("role", "alert");
-      card.append(info, pax, name, button, err);
+      card.append(info, inputs, button, err);
       box.append(card);
     }
   }
 
   static field(label, type, name) {
-    const wrap = document.createElement("label");
-    wrap.textContent = `${label} `;
+    const wrap = PageView.el("label", "field", label);
     const input = document.createElement("input");
     input.type = type;
     input.name = name;
@@ -304,11 +388,7 @@ class PageView {
       "Total": booking.total,
     };
     for (const [k, v] of Object.entries(rows)) {
-      const dt = document.createElement("dt");
-      dt.textContent = k;
-      const dd = document.createElement("dd");
-      dd.textContent = v;
-      list.append(dt, dd);
+      list.append(PageView.el("dt", "", k), PageView.el("dd", "", v));
     }
     box.append(list);
   }
