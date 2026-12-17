@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "railco",
+      "front_man": "railco_assistant",
+      "aliases": [
+        "railco",
+        "railco_assistant"
+      ],
+      "url": "railco"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

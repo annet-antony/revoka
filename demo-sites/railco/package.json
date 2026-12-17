@@ -4,8 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node server.js"
+    "build": "node ../../../agentic-web/skills/agentify-website/scripts/build_network.mjs public/railco.hocon --manifest public/agent-manifest.json",
+    "dev": "node ../../../agentic-web/skills/agentify-website/scripts/serve_site.mjs public --port 3001",
+    "check": "node ../../../agentic-web/conformance/check_site.mjs http://127.0.0.1:3001/ --local-site",
+    "test": "node --test \"tests/*.test.mjs\""
   },
-  "dependencies": { "@revoka/core": "0.0.1" },
   "license": "MIT"
 }

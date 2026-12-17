@@ -5,7 +5,9 @@
   "description": "Revoka: AgentPass Shield + Undo Bonds for web agents",
   "type": "module",
   "license": "MIT",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "workspaces": [
     "packages/*",
     "worker",
@@ -18,6 +20,10 @@
     "test:attacks": "promptfoo eval -c tests/attacks/promptfooconfig.yaml",
     "dev:worker": "npm run dev -w worker",
     "dev:railco": "npm run dev -w @revoka/demo-railco",
+    "check:railco": "npm run check -w @revoka/demo-railco",
     "dev:hotel": "npm run dev -w @revoka/demo-hotel"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
   }
 }

@@ -1,0 +1,78 @@
+{
+  "brand": "RailCo Assistant (fictional demo)",
+  "networks": [
+    {
+      "name": "railco",
+      "front_man": "railco_assistant",
+      "hocon": "./railco.network.json",
+      "description": "Ask about RailCo trains, times and fares, search a date, and book a ticket that you confirm first.",
+      "tags": [
+        "agentified-website",
+        "revoka-demo"
+      ],
+      "sample_queries": [
+        "Which trains go from Northport to Lakeside tomorrow, and what do they cost?",
+        "What is RailCo's cancellation rule?",
+        "Book 2 seats on the first train from Northport to Lakeside next Friday for Ana Silva.",
+        "Can you book me a hotel in Lakeside too?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only, for now. Demo Hotel will be added as a partner."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "railco",
+    "front_man": "railco_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#7a1f2b"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "railco",
+        "front_man": "railco_assistant",
+        "aliases": [
+          "railco",
+          "railco_assistant"
+        ],
+        "url": "railco"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_railco_state",
+      "search_trains",
+      "book_ticket"
+    ]
+  }
+}

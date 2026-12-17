@@ -3,13 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RailCo (demo)</title>
+  <title>RailCo (fictional demo)</title>
+  <meta name="description" content="RailCo is a made-up train company for the Revoka demo. Search trains and book seats, or ask the assistant.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="agent-manifest" href="agent-manifest.json">
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="site.js"></script>
 </head>
 <body>
-  <main>
+  <header class="site">
     <h1>RailCo</h1>
-    <p>Fictional demo site for Revoka. Not a real company.</p>
-    <!-- TODO: booking form, confirmation dialog, "Undo" button that asks the user first -->
+    <p>Trains between Northport, Lakeside, Ashford Vale and Kestrel Bay. A fictional company for the Revoka demo.</p>
+  </header>
+  <main>
+    <section class="panel" aria-labelledby="search-heading">
+      <h2 id="search-heading">Find a train</h2>
+      <form id="search-form">
+        <label>From <select name="from" required></select></label>
+        <label>To <select name="to" required></select></label>
+        <label>Date <input type="date" name="date" required></label>
+        <button type="submit">Search trains</button>
+      </form>
+      <p id="search-error" class="error" role="alert"></p>
+      <div id="results" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="ticket-heading">
+      <h2 id="ticket-heading">Your ticket</h2>
+      <div id="ticket" aria-live="polite">No ticket yet.</div>
+      <p class="fine">Cancellation: <span id="cancellation-rule"></span> Bookings stay in this tab only: refreshing the page clears them. Nothing is paid.</p>
+    </section>
+
+    <section id="assistant" class="assistant panel" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask RailCo</h2>
+      <p>Ask about trains, times and fares, or have the assistant book seats for you.</p>
+      <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm every booking before it happens.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
   </main>
 </body>
 </html>
