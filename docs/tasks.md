@@ -52,7 +52,7 @@ Tick a box when it is done. ✅ = already done.
 ## Phase 5: Safety tests (8 to 9 Jan)
 - [x] 5.1 Attack suite (`npm run test:attacks`): 16 attacks covering every threat, all blocked; on-page attack demo on both sites
 - [x] 5.2 gitleaks clean (all commits); Semgrep project rules clean; both run in CI
-- [ ] 5.3 Final `check_site.mjs` on both deployed sites, with a real model key: PASS; paste output in the checklist
+- [x] 5.3 Final `check_site.mjs` on both live sites with the real model: PASS 28/28 each (output in the checklist). Re-run after any change before submitting
 
 ## Phase 6: Submission (10 to 11 Jan)
 - [ ] 6.1 README: what Revoka is, how to run in 5 minutes, architecture picture
