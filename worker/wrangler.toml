@@ -11,4 +11,4 @@ compatibility_date = "2026-12-01"
 
 # Secrets (never in this file):
 #   npx wrangler secret put REVOKA_SIGNING_JWK
-#   npx wrangler secret put DEFAULT_MODEL_API_KEY
+# The default-model proxy lives in src/llm-proxy.js and is deployed with each demo site (see docs/deploy.md).

@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "build": "node ../../../agentic-web/skills/agentify-website/scripts/build_network.mjs public/railco.hocon --manifest public/agent-manifest.json",
-    "dev": "node ../../../agentic-web/skills/agentify-website/scripts/serve_site.mjs public --port 3001",
+    "dev": "wrangler dev --port 3001",
     "check": "node ../../../agentic-web/conformance/check_site.mjs http://127.0.0.1:3001/ --local-site",
-    "test": "node --test \"tests/*.test.mjs\""
+    "test": "node --test \"tests/*.test.mjs\"",
+    "dev:static": "node ../../../agentic-web/skills/agentify-website/scripts/serve_site.mjs public --port 3001",
+    "deploy": "wrangler deploy"
   },
   "license": "MIT"
 }
