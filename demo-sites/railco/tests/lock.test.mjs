@@ -88,13 +88,13 @@ test("a refused booking does not use up the Lock", async () => {
   assert.equal(good.ok, true, good.reason);
 });
 
-test("receipts: a Lock booking writes 3 signed, linked receipts", async () => {
+test("receipts: a Lock booking writes 4 signed, linked receipts (Bond included)", async () => {
   const { page } = setup();
   const lock = await lockFor(page);
   await page.agentBookTicket({ lockId: lock.lockId, trainId: "RC101", date, passengers: 1, name: "Ana Silva" });
   await page.receiptQueue;
-  assert.deepEqual(page.receipts.map((r) => r.receipt.event), ["lock.signed", "check.passed", "action.done"]);
-  assert.deepEqual(page.receipts.map((r) => r.receipt.actor), ["user", "site", "site"]);
+  assert.deepEqual(page.receipts.map((r) => r.receipt.event), ["lock.signed", "check.passed", "action.done", "bond.issued"]);
+  assert.deepEqual(page.receipts.map((r) => r.receipt.actor), ["user", "site", "site", "site"]);
   const result = await page.verifyReceipts();
   assert.equal(result.ok, true, result.reason);
 });

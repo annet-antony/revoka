@@ -74,7 +74,8 @@
       "get_railco_state",
       "search_trains",
       "request_booking_lock",
-      "book_ticket"
+      "book_ticket",
+      "cancel_booking"
     ]
   }
 }

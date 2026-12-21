@@ -7,7 +7,7 @@
 // Bookings live in page memory only. Refreshing the page clears them. Nothing is paid
 // and no real train is booked: RailCo is a made-up company.
 import { RailCoData } from "./railco-data.js";
-import { verifyLock, withinLock, appendReceipt, verifyChain, generateKeyPair, calculateJwkThumbprint, exportJWK } from "../vendor/revoka-core.js";
+import { verifyLock, withinLock, appendReceipt, verifyChain, hashReceipt, issueBond, verifyBond, closeBond, verifyClosure, generateKeyPair, calculateJwkThumbprint, exportJWK } from "../vendor/revoka-core.js";
 import { wallet } from "./revoka-wallet.js";
 
 export class RailCoPage {
@@ -30,6 +30,8 @@ export class RailCoPage {
     this.lastSearch = null;
     /** The last booking made, shown in the "Your ticket" panel. */
     this.lastBooking = null;
+    /** Revoka Bonds this site issued, by bondId: { token, bond, booking, closure }. */
+    this.bonds = new Map();
   }
 
   /** Seats still free on a train on a date. */
@@ -64,6 +66,7 @@ export class RailCoPage {
       payment: "No payment online in this demo. Nothing is charged.",
       lastSearch: this.lastSearch ? structuredClone(this.lastSearch) : null,
       lastBooking: this.lastBooking ? structuredClone(this.lastBooking) : null,
+      bonds: [...this.bonds.values()].map((entry) => this.bondSummary(entry)),
       receipts: this.receipts.map(({ receipt }) => ({
         seq: receipt.seq, event: receipt.event, actor: receipt.actor, ref: receipt.ref, at: receipt.at,
       })),
@@ -306,9 +309,149 @@ export class RailCoPage {
         ref: payload.jti,
         data: { code: result.booking.code, trainId: result.booking.trainId, date: result.booking.date, passengers: result.booking.passengers, total: result.booking.total },
       });
+      result.bond = await this.issueBondFor(this.lastBooking, payload.jti);
       this.render();
     }
     return result;
+  }
+
+  // ---------------------------------------------------------------- Revoka Bonds
+
+  /** Departure time of a booking, in unix seconds (page's local time zone). */
+  static departureSeconds(booking) {
+    return Math.floor(new Date(`${booking.date}T${booking.depart}:00`).getTime() / 1000);
+  }
+
+  /**
+   * Refund for cancelling a booking now, by the cancellation rule: the full fare until 24
+   * hours before departure, then half. Nothing after departure (the Bond has expired).
+   */
+  static refundCents(booking, now = Math.floor(Date.now() / 1000)) {
+    const departs = RailCoPage.departureSeconds(booking);
+    if (now > departs) {
+      return 0;
+    }
+    return now <= departs - 24 * 3600 ? booking.totalCents : Math.floor(booking.totalCents / 2);
+  }
+
+  /**
+   * Sign a Revoka Bond for a booking: RailCo's promise that it can be cancelled until
+   * departure, with the refund terms. Returns the summary the agent and page show.
+   */
+  async issueBondFor(booking, lockId = null) {
+    const signer = await this.siteSigner();
+    const departs = RailCoPage.departureSeconds(booking);
+    const { token, bond } = await issueBond({
+      bondId: crypto.randomUUID(),
+      site: this.site,
+      intentJti: lockId,
+      action: { type: "book", ref: booking.code, summary: `${booking.trainId} ${booking.from} → ${booking.to}, ${booking.date} ${booking.depart}, ${booking.passengers} passenger(s), ${booking.total}` },
+      undo: {
+        method: "cancel",
+        endpoint: "cancel_booking",
+        currency: "EUR",
+        refundCents: booking.totalCents,
+        freeUntil: departs - 24 * 3600,
+        lateRefundCents: Math.floor(booking.totalCents / 2),
+      },
+      validUntil: departs,
+    }, signer.privateKey, signer.kid);
+    const entry = { token, bond, booking, closure: null };
+    this.bonds.set(bond.bondId, entry);
+    booking.bondId = bond.bondId;
+    await this.addReceipt("site", {
+      event: "bond.issued",
+      ref: bond.bondId,
+      data: { code: booking.code, refundUntil: new Date(bond.undo.freeUntil * 1000).toISOString(), validUntil: new Date(bond.validUntil * 1000).toISOString() },
+    });
+    this.render();
+    return this.bondSummary(entry);
+  }
+
+  /** Plain JSON for a Bond, for the agent and the page. */
+  bondSummary({ bond, booking, closure }) {
+    const refund = closure ? closure.certificate.refundCents : RailCoPage.refundCents(booking);
+    return {
+      bondId: bond.bondId,
+      bookingCode: booking.code,
+      action: bond.action.summary,
+      undo: "cancel, after the visitor confirms",
+      fullRefundUntil: new Date(bond.undo.freeUntil * 1000).toISOString(),
+      validUntil: new Date(bond.validUntil * 1000).toISOString(),
+      status: closure ? `closed: ${closure.certificate.outcome}` : bond.validUntil * 1000 < Date.now() ? "expired" : "open",
+      refundNow: RailCoData.euros(refund),
+    };
+  }
+
+  /**
+   * Read-only check of a cancel, for the confirmation dialog: the Bond exists, is still
+   * open, its booking is still booked, and what the refund would be.
+   */
+  checkCancel(args) {
+    const entry = this.bonds.get(args?.bondId);
+    if (!entry) {
+      return { ok: false, field: "bondId", reason: "No Revoka Bond with that id on RailCo. Read the bonds with website_get_railco_state." };
+    }
+    if (entry.closure) {
+      return { ok: false, field: "bondId", reason: `This Bond is already closed (${entry.closure.certificate.outcome}). Nothing to undo.` };
+    }
+    if (entry.bond.validUntil * 1000 < Date.now()) {
+      return { ok: false, field: "bondId", reason: "This Bond expired at departure, so the booking can no longer be cancelled." };
+    }
+    const refundCents = RailCoPage.refundCents(entry.booking);
+    return { ok: true, booking: structuredClone(entry.booking), refundCents, refund: RailCoData.euros(refundCents) };
+  }
+
+  /**
+   * Undo a booking by its Revoka Bond. Irreversible: the visitor confirms first (the
+   * runtime's dialog for the agent, a confirm box for the page's own button). RailCo
+   * checks its own signature on the Bond, cancels, and signs a closure certificate.
+   */
+  async cancelBooking(args) {
+    const check = this.checkCancel(args);
+    if (!check.ok) {
+      return check;
+    }
+    const entry = this.bonds.get(args.bondId);
+    const signer = await this.siteSigner();
+    const verified = await verifyBond(entry.token, (kid) => {
+      if (kid !== signer.kid) throw new Error("This Bond was not signed by RailCo.");
+      return signer.publicKey;
+    }, { expectedSite: this.site });
+    if (!verified.ok || !verified.open) {
+      const reason = verified.ok ? "This Bond has expired." : verified.reason;
+      await this.addReceipt("site", { event: "check.failed", ref: args.bondId, data: { reason } });
+      return { ok: false, field: "bondId", reason: `${reason} Nothing was cancelled.` };
+    }
+    await this.addReceipt("user", { event: "undo.requested", ref: args.bondId, data: { code: entry.booking.code } });
+    entry.booking.status = "cancelled";
+    entry.booking.refund = check.refund;
+    await this.addReceipt("site", { event: "undo.done", ref: args.bondId, data: { code: entry.booking.code, refund: check.refund } });
+    await this.receiptQueue;
+    const lastHash = await hashReceipt(this.receipts[this.receipts.length - 1].receipt);
+    entry.closure = await closeBond(verified.bond, { outcome: "undone", refundCents: check.refundCents, receiptHash: lastHash }, signer.privateKey, signer.kid);
+    if (this.lastSearch) {
+      for (const t of this.lastSearch.trains) {
+        t.seatsLeft = this.seatsLeft(t.trainId, this.lastSearch.date);
+      }
+    }
+    this.render();
+    return {
+      ok: true,
+      cancelled: entry.booking.code,
+      refund: check.refund,
+      closureCertificate: { outcome: "undone", bondId: args.bondId, refund: check.refund, closedAt: new Date(entry.closure.certificate.closedAt * 1000).toISOString() },
+    };
+  }
+
+  /** Check a closure certificate against its Bond and RailCo's key (for the page). */
+  async verifyClosureFor(bondId) {
+    const entry = this.bonds.get(bondId);
+    if (!entry?.closure) {
+      return { ok: false, reason: "This Bond has no closure certificate yet." };
+    }
+    const signer = await this.siteSigner();
+    return verifyClosure(entry.closure.token, () => signer.publicKey, { bond: entry.bond });
   }
 
   // ---------------------------------------------------------------- Revoka Receipts
@@ -359,8 +502,8 @@ export class RailCoPage {
   }
 
   /**
-   * Demo for judges: edit a COPY of the chain the way a cheater would (change the last
-   * receipt) and show that verification catches it. The real chain is not touched.
+   * Demo for judges: edit a COPY of the chain the way a cheater would (set the booking's
+   * total to €0.00) and show that verification catches it. The real chain is not touched.
    */
   async tamperTest() {
     await this.receiptQueue;
@@ -368,7 +511,9 @@ export class RailCoPage {
       return { ok: false, reason: "There are no receipts yet. Book with the assistant first." };
     }
     const copy = structuredClone(this.receipts);
-    const last = copy[copy.length - 1].receipt;
+    // Edit the latest receipt that carries a price (the booking), else the last one.
+    const target = [...copy].reverse().find((r) => r.receipt.data?.total) || copy[copy.length - 1];
+    const last = target.receipt;
     last.data = { ...(last.data || {}), total: "€0.00", note: "edited by a cheater" };
     return this.verifyReceipts(copy);
   }
@@ -384,6 +529,7 @@ export class RailCoPage {
     PageView.renderTicket(this.lastBooking);
     PageView.renderLock(this.lastLock);
     PageView.renderReceipts(this.receipts);
+    PageView.renderBonds([...this.bonds.values()]);
   }
 }
 
@@ -462,6 +608,7 @@ class PageView {
       const result = App.page.bookTicket(args);
       PageView.showError(`#err-${args.trainId}`, result);
       if (result.ok) {
+        App.page.issueBondFor(App.page.lastBooking);
         document.querySelector("#ticket-heading").scrollIntoView({ behavior: "smooth", block: "start" });
       }
     }
@@ -608,6 +755,9 @@ class PageView {
     "check.passed": "RailCo verified the Lock",
     "check.failed": "RailCo blocked a request",
     "action.done": "RailCo booked the ticket",
+    "bond.issued": "RailCo signed an undo Bond",
+    "undo.requested": "You asked to undo",
+    "undo.done": "RailCo cancelled and refunded",
   };
 
   static renderReceipts(chain) {
@@ -628,7 +778,7 @@ class PageView {
         PageView.el("strong", "", PageView.EVENT_LABELS[receipt.event] || receipt.event),
         PageView.el("span", "receipt-time", new Date(receipt.at * 1000).toLocaleTimeString()),
       );
-      const detail = receipt.data?.reason || (receipt.data?.code ? `${receipt.data.code}, ${receipt.data.total}` : receipt.data?.route ? `${receipt.data.route}, up to ${receipt.data.maxQuantity}, €${receipt.data.maxPriceEuros}` : "");
+      const detail = receipt.data?.reason || (receipt.data?.refund ? `${receipt.data.code}, refund ${receipt.data.refund}` : receipt.data?.refundUntil ? `${receipt.data.code}, full refund until ${new Date(receipt.data.refundUntil).toLocaleString()}` : receipt.data?.code && receipt.data?.total ? `${receipt.data.code}, ${receipt.data.total}` : receipt.data?.code ? receipt.data.code : receipt.data?.route ? `${receipt.data.route}, up to ${receipt.data.maxQuantity}, €${receipt.data.maxPriceEuros}` : "");
       item.append(head);
       if (detail) {
         item.append(PageView.el("div", "receipt-detail", detail));
@@ -636,6 +786,58 @@ class PageView {
       item.append(PageView.el("div", "receipt-hash", `signed by ${receipt.actor} · links to ${receipt.prevHash === "GENESIS" ? "start" : receipt.prevHash.slice(0, 10) + "…"}`));
       list.append(item);
     }
+  }
+
+  static renderBonds(entries) {
+    const box = document.querySelector("#bond-list");
+    if (!box) {
+      return;
+    }
+    box.replaceChildren();
+    if (!entries.length) {
+      box.append(PageView.el("p", "receipt-empty", "No Bonds yet. Every booking gets one: RailCo's signed promise that you can undo it."));
+      return;
+    }
+    for (const entry of entries) {
+      const summary = App.page.bondSummary(entry);
+      const card = PageView.el("div", `bond bond-${entry.closure ? "closed" : "open"}`);
+      card.append(
+        PageView.el("strong", "", `${summary.bookingCode} · ${summary.status}`),
+        PageView.el("div", "receipt-detail", summary.action),
+      );
+      if (entry.closure) {
+        const c = entry.closure.certificate;
+        card.append(PageView.el("div", "receipt-detail", `Closure certificate: ${c.outcome}, refund ${RailCoData.euros(c.refundCents)}, signed by RailCo at ${new Date(c.closedAt * 1000).toLocaleTimeString()}`));
+        const check = PageView.el("button", "ghost", "Verify certificate");
+        check.type = "button";
+        const out = PageView.el("span", "bond-result");
+        check.addEventListener("click", async () => {
+          const r = await App.page.verifyClosureFor(summary.bondId);
+          out.textContent = r.ok ? " ✓ Signed by RailCo and matches this Bond." : ` ✗ ${r.reason}`;
+        });
+        card.append(check, out);
+      } else {
+        card.append(PageView.el("div", "receipt-detail", `Undo now: refund ${summary.refundNow} (full refund until ${new Date(summary.fullRefundUntil).toLocaleString()})`));
+        const undo = PageView.el("button", "", "Undo this booking");
+        undo.type = "button";
+        undo.addEventListener("click", () => PageView.onUndo(summary.bondId));
+        card.append(undo);
+      }
+      box.append(card);
+    }
+  }
+
+  static async onUndo(bondId) {
+    const check = App.page.checkCancel({ bondId });
+    if (!check.ok) {
+      window.alert(check.reason);
+      return;
+    }
+    // Undo is irreversible too, so the page's own button asks first.
+    if (!window.confirm(`Cancel ${check.booking.code} (${check.booking.trainId} on ${check.booking.date})? You get ${check.refund} back.`)) {
+      return;
+    }
+    await App.page.cancelBooking({ bondId });
   }
 
   static async onVerify() {
@@ -658,7 +860,7 @@ class PageView {
     out.className = result.ok ? "receipt-bad" : "receipt-ok";
     out.textContent = result.ok
       ? "Tampering was NOT detected. This is a bug."
-      : `Tamper test: a copy with the last total changed to €0.00 was caught. ${result.reason} Your real receipts are unchanged.`;
+      : `Tamper test: a copy with the booking total changed to €0.00 was caught. ${result.reason} Your real receipts are unchanged.`;
   }
 
   static renderTicket(booking) {
@@ -675,6 +877,7 @@ class PageView {
       "Date and time": `${booking.date}, ${booking.depart} → ${booking.arrive}`,
       "Passengers": `${booking.passengers} (lead: ${booking.name})`,
       "Total": booking.total,
+      "Status": booking.status === "cancelled" ? `Cancelled, refund ${booking.refund}` : "Booked",
       "Protected by": booking.lockId ? `Revoka Lock ${booking.lockId.slice(0, 8)}…` : "Booked by you on this page",
     };
     for (const [k, v] of Object.entries(rows)) {

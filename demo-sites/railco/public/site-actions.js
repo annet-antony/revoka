@@ -14,6 +14,7 @@ class SiteActions {
     actions.register(SiteActions.searchTrainsAction());
     actions.register(SiteActions.requestLockAction());
     actions.register(SiteActions.bookTicketAction());
+    actions.register(SiteActions.cancelBookingAction());
   }
 
   static dateField(description) {
@@ -116,5 +117,23 @@ class SiteActions {
     };
   }
 }
+
+SiteActions.cancelBookingAction = function cancelBookingAction() {
+  return {
+    name: "cancel_booking",
+    description: "Undo a RailCo booking with its Revoka Bond (bondId from website_get_railco_state's bonds or from website_book_ticket's result). The browser shows the visitor the booking and the refund and asks them to confirm. Returns the cancelled booking code, the refund and RailCo's signed closure certificate, or ok false with a reason and nothing cancelled.",
+    // Undo changes a booking, so the visitor must confirm it like a booking.
+    effect: "irreversible",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["bondId"],
+      properties: {
+        bondId: { type: "string", minLength: 1, maxLength: 64, description: "The Revoka Bond id of the booking to undo." },
+      },
+    },
+    execute: (args) => App.page.cancelBooking(args),
+  };
+};
 
 export const registerActions = SiteActions.registerActions;

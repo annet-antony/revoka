@@ -1127,7 +1127,87 @@ async function verifyChain(chain, getPublicKey) {
   }
   return { ok: true, length: chain.length, head: prevHash };
 }
+
+// src/bonds.js
+var BOND_VERSION = "revoka.bond/0.1";
+var CLOSURE_VERSION = "revoka.closure/0.1";
+var BOND_TYPE = "revoka-bond+jws";
+var CLOSURE_TYPE = "revoka-closure+jws";
+var CLOSURE_OUTCOMES = ["undone", "expired", "kept"];
+var enc = new TextEncoder();
+var dec = new TextDecoder();
+var nowSeconds = () => Math.floor(Date.now() / 1e3);
+function sign(payload, privateKey, kid, typ) {
+  return new CompactSign(enc.encode(canonicalJson(payload))).setProtectedHeader({ alg: "EdDSA", typ, kid }).sign(privateKey);
+}
+async function open(jws, getPublicKey, typ) {
+  if (typeof jws !== "string" || jws.split(".").length !== 3) throw new Error("Not a signed Revoka document.");
+  const { payload, protectedHeader } = await compactVerify(jws, async (header) => {
+    if (header.alg !== "EdDSA") throw new Error(`Algorithm ${header.alg} is not allowed.`);
+    if (header.typ !== typ) throw new Error(`Expected a ${typ}, got ${header.typ || "no type"}.`);
+    return getPublicKey(header.kid);
+  });
+  return { payload: JSON.parse(dec.decode(payload)), header: protectedHeader };
+}
+async function issueBond(bond, sitePrivateKey, kid, { now = nowSeconds() } = {}) {
+  for (const field of ["bondId", "site", "action", "undo", "validUntil"]) {
+    if (bond?.[field] === void 0 || bond[field] === null) throw new Error(`A Bond needs "${field}".`);
+  }
+  if (!bond.undo.method || !bond.undo.endpoint) throw new Error("A Bond's undo needs a method and an endpoint.");
+  if (!Number.isInteger(bond.validUntil) || bond.validUntil <= now) throw new Error("A Bond must be valid for some time in the future.");
+  const full = {
+    v: BOND_VERSION,
+    intentJti: null,
+    ...bond,
+    undo: { ...bond.undo, requiresUserConfirmation: true },
+    issuedAt: now
+  };
+  return { token: await sign(full, sitePrivateKey, kid, BOND_TYPE), bond: full };
+}
+async function verifyBond(token, getSitePublicKey, { expectedSite, now = nowSeconds() } = {}) {
+  let bond;
+  try {
+    ({ payload: bond } = await open(token, getSitePublicKey, BOND_TYPE));
+  } catch (error) {
+    return { ok: false, reason: `Bond signature check failed: ${error.message}` };
+  }
+  if (bond.v !== BOND_VERSION) return { ok: false, reason: `Unknown Bond version ${bond.v}.` };
+  if (expectedSite && bond.site !== expectedSite) return { ok: false, reason: `This Bond belongs to ${bond.site}, not ${expectedSite}.` };
+  if (bond.undo?.requiresUserConfirmation !== true) return { ok: false, reason: "A Bond must require the user's confirmation to undo." };
+  return { ok: true, bond, open: now <= bond.validUntil };
+}
+async function closeBond(bond, { outcome, refundCents = 0, receiptHash = null }, sitePrivateKey, kid, { now = nowSeconds() } = {}) {
+  if (!CLOSURE_OUTCOMES.includes(outcome)) throw new Error(`Outcome must be one of ${CLOSURE_OUTCOMES.join(", ")}.`);
+  if (outcome === "undone" && now > bond.validUntil) throw new Error("This Bond has expired, so it can no longer be undone.");
+  if (!Number.isInteger(refundCents) || refundCents < 0) throw new Error("refundCents must be a whole number, 0 or more.");
+  const certificate = {
+    v: CLOSURE_VERSION,
+    bondId: bond.bondId,
+    site: bond.site,
+    outcome,
+    refundCents,
+    currency: bond.undo?.currency || null,
+    receiptHash,
+    closedAt: now
+  };
+  return { token: await sign(certificate, sitePrivateKey, kid, CLOSURE_TYPE), certificate };
+}
+async function verifyClosure(token, getSitePublicKey, { bond } = {}) {
+  let certificate;
+  try {
+    ({ payload: certificate } = await open(token, getSitePublicKey, CLOSURE_TYPE));
+  } catch (error) {
+    return { ok: false, reason: `Closure certificate signature check failed: ${error.message}` };
+  }
+  if (certificate.v !== CLOSURE_VERSION) return { ok: false, reason: `Unknown closure version ${certificate.v}.` };
+  if (bond && (certificate.bondId !== bond.bondId || certificate.site !== bond.site)) {
+    return { ok: false, reason: "This certificate is for a different Bond." };
+  }
+  return { ok: true, certificate };
+}
 export {
+  BOND_VERSION,
+  CLOSURE_VERSION,
   GENESIS,
   LOCK_TYPE,
   LOCK_VERSION,
@@ -1135,12 +1215,16 @@ export {
   appendReceipt,
   calculateJwkThumbprint,
   canonicalJson,
+  closeBond,
   decodeJwt,
   exportJWK,
   generateKeyPair,
   hashReceipt,
+  issueBond,
   signLock,
+  verifyBond,
   verifyChain,
+  verifyClosure,
   verifyLock,
   withinLock
 };

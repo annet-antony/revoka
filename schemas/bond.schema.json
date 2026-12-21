@@ -2,25 +2,37 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://revoka.dev/schemas/bond.schema.json",
   "title": "Revoka Bond (signed undo promise issued by a site)",
-  "$comment": "TODO: refine. Signed by the SITE's key, not the agent's.",
+  "$comment": "The payload of a compact JWS with typ revoka-bond+jws, signed by the SITE's Ed25519 key.",
   "type": "object",
-  "required": ["v", "bondId", "site", "intentJti", "undo", "validUntil", "issuedAt"],
+  "required": ["v", "bondId", "site", "intentJti", "action", "undo", "validUntil", "issuedAt"],
   "properties": {
     "v": { "const": "revoka.bond/0.1" },
-    "bondId": { "type": "string" },
-    "site": { "type": "string", "description": "Site origin" },
-    "intentJti": { "type": "string", "description": "Links back to the Lock" },
+    "bondId": { "type": "string", "minLength": 1 },
+    "site": { "type": "string", "description": "Origin of the site that made the promise" },
+    "intentJti": { "type": ["string", "null"], "description": "The Revoka Lock (jti) the agent used; null when the user acted directly" },
+    "action": {
+      "type": "object",
+      "required": ["type", "ref"],
+      "properties": {
+        "type": { "type": "string", "examples": ["book"] },
+        "ref": { "type": "string", "description": "The site's reference, such as a booking code" },
+        "summary": { "type": "string" }
+      }
+    },
     "undo": {
       "type": "object",
-      "required": ["method", "endpoint"],
+      "required": ["method", "endpoint", "currency", "refundCents", "requiresUserConfirmation"],
       "properties": {
         "method": { "enum": ["cancel", "refund", "revert"] },
-        "endpoint": { "type": "string", "format": "uri" },
-        "fee": { "type": "number", "minimum": 0 },
+        "endpoint": { "type": "string", "description": "Site action (or URL) that keeps the promise" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+        "refundCents": { "type": "integer", "minimum": 0, "description": "Refund for an early undo" },
+        "freeUntil": { "type": "integer", "description": "Unix seconds: full refund until this time" },
+        "lateRefundCents": { "type": "integer", "minimum": 0, "description": "Refund after freeUntil" },
         "requiresUserConfirmation": { "const": true }
       }
     },
-    "validUntil": { "type": "integer" },
+    "validUntil": { "type": "integer", "description": "Unix seconds: undo is promised until this time" },
     "issuedAt": { "type": "integer" }
   }
 }

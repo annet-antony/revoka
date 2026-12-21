@@ -35,6 +35,12 @@ export class AssistantMount {
       confirm: "Book the seats",
       decline: "Don't book",
     },
+    "cancel_booking": {
+      title: "Undo this booking?",
+      sentence: "RailCo will cancel the booking below under its Revoka Bond and refund you. This cannot be reversed.",
+      confirm: "Cancel and refund",
+      decline: "Keep my booking",
+    },
   };
 
   /**
@@ -243,6 +249,20 @@ export class AssistantMount {
         "Lead passenger": check.name,
         "Total": check.total,
         "Revoka Lock": `✓ within your limits (up to ${check.lock.limits.maxQuantity}, €${check.lock.limits.maxPrice.toFixed(2)})`,
+      };
+    }
+    if (action === "cancel_booking") {
+      const check = App.page.checkCancel(args);
+      if (!check.ok) {
+        return { refusal: check.reason };
+      }
+      return {
+        "Booking": `${check.booking.code}: ${check.booking.trainId} ${check.booking.from} → ${check.booking.to}`,
+        "Date": `${check.booking.date}, ${check.booking.depart}`,
+        "Passengers": check.booking.passengers,
+        "Paid": check.booking.total,
+        "Refund": check.refund,
+        "Revoka Bond": "✓ signed by RailCo, still open",
       };
     }
     return {};
