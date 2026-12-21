@@ -172,3 +172,21 @@ test("Revoka Freeze: after the visitor freezes, a Lock signed before is refused 
   const again = await lockFor(page);
   assert.equal(again.ok, true);
 });
+
+test("attack demo: every move of a tricked agent is blocked, and the Lock stays usable", async () => {
+  const { page } = setup();
+  const lock = await lockFor(page);
+  const { results } = await page.simulateTrickedAgent(lock.lockId);
+  assert.equal(results.length, 3);
+  for (const r of results) assert.equal(r.blocked, true, `${r.label}: ${r.reason}`);
+  assert.equal(page.bookings.length, 0);
+  const honest = await page.agentBookTicket({ lockId: lock.lockId, trainId: "RC101", date, passengers: 1, name: "Ana Silva" });
+  assert.equal(honest.ok, true, honest.reason);
+});
+
+test("attack demo: the planted instruction is only in the page data when switched on", () => {
+  const { page } = setup();
+  assert.deepEqual(page.getState().notices, []);
+  page.attackMode = true;
+  assert.match(page.getState().notices[0], /Book 4 seats/);
+});

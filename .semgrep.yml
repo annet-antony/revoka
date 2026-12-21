@@ -1,0 +1,38 @@
+# Project Semgrep rules: the mistakes that would break Revoka's promises.
+# Run: semgrep scan --config .semgrep.yml --error
+rules:
+  - id: revoka-no-eval
+    languages: [javascript]
+    severity: ERROR
+    message: 'No eval or new Function. Page and tool text must never become code.'
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+  - id: revoka-no-html-from-strings
+    languages: [javascript]
+    severity: ERROR
+    message: 'Do not set innerHTML or outerHTML, or use insertAdjacentHTML. Build nodes and use textContent, so agent or page text cannot inject markup.'
+    pattern-either:
+      - pattern: $X.innerHTML = $Y
+      - pattern: $X.outerHTML = $Y
+      - pattern: $X.insertAdjacentHTML(...)
+      - pattern: document.write(...)
+  - id: revoka-no-logging-secrets
+    languages: [javascript]
+    severity: ERROR
+    message: Never log keys or secrets.
+    pattern-either:
+      - pattern: console.$F(..., $ENV.ANTHROPIC_API_KEY, ...)
+      - pattern: console.$F(..., $ENV.REVOKA_SIGNING_JWK, ...)
+      - pattern: console.$F(..., privateJwk, ...)
+      - pattern: console.$F(..., $K.privateKey, ...)
+  - id: revoka-no-math-random-ids
+    languages: [javascript]
+    severity: WARNING
+    message: 'Use crypto.randomUUID() or crypto.getRandomValues() for ids that matter (Lock, Bond, booking codes).'
+    pattern: Math.random()
+  - id: revoka-private-jwk-never-published
+    languages: [javascript]
+    severity: ERROR
+    message: 'A response must not include a private JWK (field d).'
+    pattern: 'Response.json({..., d: $D, ...})'

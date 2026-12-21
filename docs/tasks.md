@@ -50,8 +50,8 @@ Tick a box when it is done. ✅ = already done.
 - [ ] 4.6 Publish `revoka-core` and `revoka-mcp` on npm (Abi: `npm login`, then `npm publish` in each package)
 
 ## Phase 5: Safety tests (8 to 9 Jan)
-- [ ] 5.1 Promptfoo attacks: hidden page text, scope creep (10 tickets), replayed Lock, fake agent, tampered receipt
-- [ ] 5.2 gitleaks + Semgrep clean
+- [x] 5.1 Attack suite (`npm run test:attacks`): 16 attacks covering every threat, all blocked; on-page attack demo on both sites
+- [x] 5.2 gitleaks clean (all commits); Semgrep project rules clean; both run in CI
 - [ ] 5.3 Final `check_site.mjs` on both deployed sites, with a real model key: PASS; paste output in the checklist
 
 ## Phase 6: Submission (10 to 11 Jan)

@@ -282,3 +282,14 @@ button.undo-trip { margin-top: 8px; }
   .tab { font-size: 1rem; padding: 4px 16px; white-space: nowrap; }
   .revoka-steps { grid-template-columns: 1fr; }
 }
+
+/* Attack demo */
+.attack-panel { border-left: 4px solid #b3261e; }
+.attack-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.attack-actions button { background: #b3261e; color: #fff; border: 0; border-radius: 4px; padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+.attack-actions button.ghost { background: #fff; color: #b3261e; border: 2px solid #b3261e; }
+.attack-banner { background: #fff4e5; border: 1px solid #f0c27b; border-radius: 8px; padding: 10px 12px; margin: 12px 0 0; }
+.attack-results { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.attack-results li { border-radius: 8px; padding: 10px 12px; background: #eef8f2; border: 1px solid #9fd3b4; }
+.attack-results li.got-through { background: #fdecea; border-color: #f1a7a1; }
+.attack-results strong { display: block; }

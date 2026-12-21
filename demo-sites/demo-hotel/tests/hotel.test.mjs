@@ -115,3 +115,23 @@ test("Revoka Freeze: a frozen wallet cannot book a room", async () => {
   assert.equal(r.ok, false);
   assert.match(r.reason, /frozen/);
 });
+
+test("attack demo: every move of a tricked agent is blocked", async () => {
+  const page = setup();
+  const lock = await page.requestBookingLock({ checkIn, maxNights: 2, maxPriceEuros: 200 });
+  const { results } = await page.simulateTrickedAgent(lock.lockId);
+  for (const r of results) assert.equal(r.blocked, true, `${r.label}: ${r.reason}`);
+  assert.equal(page.bookings.length, 0);
+});
+
+test("Undo my trip: undoes every open booking", async () => {
+  const page = setup();
+  for (const n of [0, 3]) {
+    const ci = HotelData.addDays(checkIn, n);
+    const lock = await page.requestBookingLock({ checkIn: ci, maxNights: 2, maxPriceEuros: 260 });
+    assert.equal((await page.agentBookRoom({ lockId: lock.lockId, roomId: "LAKE", checkIn: ci, nights: 2, guests: 2, name: "Ana Silva" })).ok, true);
+  }
+  assert.equal(page.tripToUndo().length, 2);
+  const r = await page.undoTrip();
+  assert.equal(r.undone, 2);
+});

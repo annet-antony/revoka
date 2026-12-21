@@ -8,9 +8,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - run: npm install
       - run: npm test
+      - name: Attack suite (every threat in docs/threat-model.md must be blocked)
+        run: npm run test:attacks
   secrets:
     runs-on: ubuntu-latest
     steps:
@@ -19,4 +21,12 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  # TODO (week 2): add Semgrep job
+  semgrep:
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - name: Semgrep, project rules (must pass)
+        run: semgrep scan --config .semgrep.yml --exclude 'demo-sites/*/public/runtime' --exclude 'demo-sites/*/public/vendor' --error
+      - name: Semgrep, community JavaScript and secrets rules (report only)
+        run: semgrep scan --config p/javascript --config p/secrets --exclude 'demo-sites/*/public/runtime' --exclude 'demo-sites/*/public/vendor' || true

@@ -96,6 +96,17 @@
       </ul>
     </section>
 
+    <section class="panel attack-panel" aria-labelledby="attack-heading">
+      <h2 id="attack-heading">Try to trick the assistant</h2>
+      <p class="fine">See Revoka stop a prompt-injected agent. Nothing is booked unless it fits limits you signed.</p>
+      <div class="attack-actions">
+        <button type="button" id="simulate-attack">Simulate a tricked agent</button>
+        <button type="button" id="plant-instruction" class="ghost">Plant a hidden instruction</button>
+      </div>
+      <p id="attack-banner" class="attack-banner" hidden></p>
+      <ul id="attack-results" class="attack-results" aria-live="polite"></ul>
+    </section>
+
     <section class="panel lock-panel" aria-labelledby="lock-heading">
       <h2 id="lock-heading">Your Revoka Lock</h2>
       <p class="fine">The assistant can only book what you allowed here. Each Lock is signed in your browser and vouched for by Revoka ID, works on RailCo only, for one booking, for 10 minutes.</p>
