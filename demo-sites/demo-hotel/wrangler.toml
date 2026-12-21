@@ -1,0 +1,27 @@
+# Lumenlake Hotel demo site: static files + the site-paid Claude endpoint.
+name = "revoka-hotel"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[vars]
+CLAUDE_MODEL = "claude-opus-5-5"
+CLAUDE_EFFORT = "low"
+MAX_TOKENS = "4096"
+# Other origins allowed to use /api/llm (comma-separated). Same-origin always works.
+ALLOWED_ORIGINS = ""
+
+# At most 20 chat calls per minute from one visitor (IP address).
+[[ratelimits]]
+name = "LLM_LIMIT"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }
+
+# Secret, never in this file:
+#   npx wrangler secret put ANTHROPIC_API_KEY
+# For local `npm run dev`, put ANTHROPIC_API_KEY=... in demo-sites/demo-hotel/.dev.vars
+# (.dev.vars is in .gitignore).

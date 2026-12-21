@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "lumenlake",
+      "front_man": "lumenlake_assistant",
+      "aliases": [
+        "lumenlake",
+        "lumenlake_assistant"
+      ],
+      "url": "lumenlake"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

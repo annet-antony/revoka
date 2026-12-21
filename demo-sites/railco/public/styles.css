@@ -230,3 +230,5 @@ body > dialog button { margin-right: 8px; }
 .bond-closed { border-left-color: #7a8794; background: #f6f8fa; }
 .bond button { justify-self: start; }
 .bond-result { font-size: .9rem; }
+.bond button { background: var(--rc-navy); color: #fff; border: 0; border-radius: 4px; padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+.bond button.ghost { background: #fff; color: var(--rc-navy); border: 2px solid var(--rc-navy); }

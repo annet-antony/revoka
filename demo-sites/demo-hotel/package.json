@@ -1,11 +1,15 @@
 {
-  "name": "@revoka/demo-demo-hotel",
+  "name": "@revoka/demo-hotel",
   "version": "0.0.1",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node server.js"
+    "build": "node ../../../agentic-web/skills/agentify-website/scripts/build_network.mjs public/lumenlake.hocon --manifest public/agent-manifest.json",
+    "dev": "wrangler dev --port 3002",
+    "dev:static": "node ../../../agentic-web/skills/agentify-website/scripts/serve_site.mjs public --port 3002",
+    "deploy": "wrangler deploy",
+    "check": "node ../../../agentic-web/conformance/check_site.mjs http://127.0.0.1:3002/ --local-site",
+    "test": "node --test \"tests/*.test.mjs\""
   },
-  "dependencies": { "@revoka/core": "0.0.1" },
   "license": "MIT"
 }

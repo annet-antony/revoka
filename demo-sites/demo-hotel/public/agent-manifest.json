@@ -1,0 +1,81 @@
+{
+  "brand": "Lumenlake Hotel Assistant (fictional demo)",
+  "networks": [
+    {
+      "name": "lumenlake",
+      "front_man": "lumenlake_assistant",
+      "hocon": "./lumenlake.network.json",
+      "description": "Ask about Lumenlake Hotel's rooms and prices in Lakeside, and book or cancel a room inside limits you sign with a Revoka Lock.",
+      "tags": [
+        "agentified-website",
+        "revoka-demo"
+      ],
+      "sample_queries": [
+        "Which rooms are free from next Friday for 2 nights, for 2 guests?",
+        "What is the cancellation rule?",
+        "Book a lake view double from next Friday for 2 nights for Ana Silva, max \u20ac260.",
+        "Cancel my booking."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "/api/llm",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only, for now. RailCo will be added as a partner."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "lumenlake",
+    "front_man": "lumenlake_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#8a3b2a"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "lumenlake",
+        "front_man": "lumenlake_assistant",
+        "aliases": [
+          "lumenlake",
+          "lumenlake_assistant"
+        ],
+        "url": "lumenlake"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_hotel_state",
+      "search_rooms",
+      "request_booking_lock",
+      "book_room",
+      "cancel_booking"
+    ]
+  }
+}

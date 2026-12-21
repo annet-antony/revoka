@@ -34,8 +34,8 @@ Tick a box when it is done. ✅ = already done.
 ## Phase 3: Bonds, undo and Demo Hotel (28 Dec to 3 Jan)
 - [x] ✅ 3.1 `bonds.js`: `issueBond`, `verifyBond`, `closeBond` + tests
 - [x] ✅ 3.2 RailCo returns a signed Bond with each booking; `cancel_booking` action (irreversible, asks first) closes it with a closure certificate
-- [ ] 3.3 Demo Hotel as a second agentic site (copy RailCo's structure: hotel data, rooms, book, cancel)
-- [ ] 3.4 Demo Hotel also requires a Lock and returns a Bond
+- [x] ✅ 3.3 Demo Hotel as a second agentic site (copy RailCo's structure: hotel data, rooms, book, cancel)
+- [x] ✅ 3.4 Demo Hotel also requires a Lock and returns a Bond
 - [ ] 3.5 Link the two sites as partners (RailCo can ask Demo Hotel and the reverse, with the consent card)
 - [ ] 3.6 Revoka Check: a site fetches the agent's public keys from its official domain before trusting a Lock
 - [ ] 3.7 Revoka Freeze button: one click, both sites refuse new actions

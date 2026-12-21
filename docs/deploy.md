@@ -60,3 +60,15 @@ your own key).
 cd "C:\Users\anton\Documents\My Projects"
 node agentic-web\conformance\check_site.mjs https://revoka-railco.<your-subdomain>.workers.dev/
 ```
+
+## Lumenlake Hotel (Demo Hotel)
+
+The hotel is deployed the same way, as its own Worker `revoka-hotel`:
+
+```powershell
+cd "C:\Users\anton\Documents\My Projects\revoka\demo-sites\demo-hotel"
+npx wrangler secret put ANTHROPIC_API_KEY   # the same Claude key is fine
+npm run deploy
+```
+
+Its address is `https://revoka-hotel.<your-subdomain>.workers.dev`.

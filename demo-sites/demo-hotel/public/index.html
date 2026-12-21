@@ -3,13 +3,133 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Demo Hotel (demo)</title>
+  <title>Lumenlake Hotel (fictional demo): rooms in Lakeside</title>
+  <meta name="description" content="Lumenlake is a made-up lakeside hotel for the Revoka demo. Find a room and book it, or ask the assistant.">
+  <link rel="icon" href="img/lumenlake-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="agent-manifest" href="agent-manifest.json">
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="site.js"></script>
 </head>
 <body>
-  <main>
-    <h1>Demo Hotel</h1>
-    <p>Fictional demo site for Revoka. Not a real company.</p>
-    <!-- TODO: booking form, confirmation dialog, "Undo" button that asks the user first -->
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./" aria-label="Lumenlake Hotel home">
+        <img src="img/lumenlake-mark.svg" alt="" width="52" height="52">
+        <span class="brand-word"><span class="brand-thin">Lumen</span><span class="brand-bold">lake</span></span>
+      </a>
+      <nav aria-label="Main">
+        <ul class="nav-top">
+          <li><span class="locale">EN / EUR</span></li>
+          <li><a href="#assistant">Ask the concierge</a></li>
+          <li><a href="#stay-heading">My stay</a></li>
+          <li><a href="#help">Help</a></li>
+        </ul>
+        <ul class="nav-sub">
+          <li><a href="#rooms">Rooms</a></li>
+          <li><a href="#help">Cancellation rule</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero-band">
+    <div class="wrap hero">
+      <div class="hero-art" aria-hidden="true">
+        <img src="img/hero-hotel.svg" alt="">
+      </div>
+      <div class="hero-copy">
+        <h1>Wake up by the lake in Lakeside</h1>
+        <p>Thirteen rooms, a 10-minute walk from the RailCo station, and a concierge that books only what you confirm.</p>
+        <a class="pill-button" href="#assistant">Ask the concierge</a>
+      </div>
+
+      <section class="search-card" aria-labelledby="search-heading">
+        <h2 id="search-heading" class="visually-hidden">Find a room</h2>
+        <form id="search-form">
+          <div class="tabs" role="presentation">
+            <span class="tab is-on">Stay</span>
+            <span class="tab is-off" title="Not offered in this demo">Day pass</span>
+          </div>
+          <div class="inner-card">
+            <label class="field">Check-in <input type="date" name="checkIn" required></label>
+            <div class="row2" style="margin-top:14px">
+              <label class="field">Nights <select name="nights"></select></label>
+              <label class="field">Guests <select name="guests"></select></label>
+            </div>
+            <p class="hint">Check-in from 15:00, check-out by 11:00. You pay at the hotel; nothing is charged in this demo.</p>
+          </div>
+          <button type="submit" class="big-button">See free rooms</button>
+          <p id="search-error" class="error" role="alert"></p>
+        </form>
+      </section>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <section id="results-panel" class="panel" aria-labelledby="results-heading" hidden>
+      <h2 id="results-heading">Free rooms</h2>
+      <div id="results" aria-live="polite"></div>
+    </section>
+
+    <section id="rooms" aria-labelledby="rooms-heading">
+      <h2 id="rooms-heading" class="section-title">Our rooms</h2>
+      <div class="route-grid" id="room-grid"></div>
+    </section>
+
+    <section class="panel lock-panel" aria-labelledby="lock-heading">
+      <h2 id="lock-heading">Your Revoka Lock</h2>
+      <p class="fine">The concierge can only book what you allowed here. Each Lock is signed in your browser, works at Lumenlake only, for one booking, for 10 minutes.</p>
+      <div id="lock" aria-live="polite">No Revoka Lock yet.</div>
+    </section>
+
+    <section class="panel bonds-panel" aria-labelledby="bonds-heading">
+      <h2 id="bonds-heading">Your Revoka Bonds</h2>
+      <p class="fine">A Bond is Lumenlake's signed promise that a booking can be undone, and on what terms. Undoing always asks you first, and the hotel answers with a signed closure certificate.</p>
+      <div id="bond-list" aria-live="polite"><p class="receipt-empty">No Bonds yet.</p></div>
+    </section>
+
+    <section class="panel receipts-panel" aria-labelledby="receipts-heading">
+      <h2 id="receipts-heading">Revoka Receipts</h2>
+      <p class="fine">Every Revoka step is written here, signed by whoever did it (you or the hotel), and linked to the step before. If anyone edits or deletes a step, the check below fails.</p>
+      <ol id="receipt-list" class="receipt-list"><li class="receipt-empty">No receipts yet.</li></ol>
+      <div class="receipt-actions">
+        <button type="button" id="verify-receipts">Verify receipts</button>
+        <button type="button" id="tamper-receipts" class="ghost">Run tamper test</button>
+      </div>
+      <p id="receipt-result" role="status"></p>
+    </section>
+
+    <section class="panel ticket-panel" aria-labelledby="stay-heading">
+      <h2 id="stay-heading">Your stay</h2>
+      <div id="stay" aria-live="polite">No booking yet.</div>
+    </section>
+
+    <section id="assistant" class="assistant panel" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask the Lumenlake concierge</h2>
+      <p>Ask about rooms, prices and dates, or have the concierge book or cancel a room for you.</p>
+      <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm every booking and cancellation before it happens.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+
+    <section id="help" class="panel" aria-labelledby="help-heading">
+      <h2 id="help-heading">Good to know</h2>
+      <p><strong>Cancellation:</strong> <span id="cancellation-rule"></span></p>
+      <p><strong>Getting here:</strong> take a RailCo train to Lakeside station, then walk 10 minutes along the lake.</p>
+      <p class="fine">Lumenlake Hotel is a fictional hotel made for the Revoka demo. Bookings stay in this tab only: refreshing the page clears them. Nothing is paid and no real room is booked.</p>
+    </section>
   </main>
+
+  <footer class="footer">
+    <div class="wrap">Lumenlake Hotel · fictional demo for Revoka · Open Agentic Web Challenge</div>
+  </footer>
 </body>
 </html>

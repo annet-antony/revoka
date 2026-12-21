@@ -1,11 +1,17 @@
-# Demo Hotel (demo)
+# Lumenlake Hotel (Demo Hotel)
 
-Made-up hotel booking site. **Fictional brand**: not a real company.
+A made-up lakeside hotel in Lakeside, a RailCo station. **Fictional brand**: not a real company.
+It is the second agentic site of the Revoka demo, built the same way as RailCo:
 
-What this site must do (TODO):
-1. Accept a Revoka Lock in the `Revoka-Lock` header.
-2. Run Revoka Check on the agent (`iss`) and verify the Lock.
-3. Check Freeze before acting.
-4. Show a confirmation screen to the user before booking.
-5. Return a signed Revoka Bond with the booking.
-6. Allow undo only after the user confirms.
+- `public/` is the static site: page logic in `js/app.js`, rooms and rules in `js/hotel-data.js`,
+  agent tools in `site-actions.js`, the agent network in `lumenlake.hocon` (built into
+  `lumenlake.network.json` by `npm run build`).
+- Every agent booking needs a **Revoka Lock** (check-in date, most nights, most money) and
+  returns a signed **Revoka Bond** (free cancellation until 48 h before check-in).
+- `cancel_booking` undoes a booking by its Bond after the visitor confirms, and returns a
+  signed closure certificate.
+- `worker.js` + `wrangler.toml` serve the site and the site-paid Claude endpoint `/api/llm`
+  from one Cloudflare Worker (see `docs/deploy.md`).
+
+Run locally: `npm run dev` (needs `.dev.vars` with `ANTHROPIC_API_KEY`), then open
+http://127.0.0.1:3002/. Tests: `npm test`.
