@@ -24,12 +24,12 @@ Tick a box when it is done. ✅ = already done.
 ## Phase 2: Receipts + Worker (22 to 27 Dec)
 - [x] ✅ 2.1 `receipts.js`: hash chain (`hashReceipt`, `appendReceipt`, `verifyChain`) + tests
 - [x] ✅ 2.2 RailCo shows a "Receipts" panel (lock signed → booked)
-- [ ] 2.3 Cloudflare account + `wrangler login` (account ✅, login: see `docs/deploy.md`)
+- [x] ✅ 2.3 Cloudflare account + `wrangler login`
 - [ ] 2.4 Worker: `/.well-known/revoka.json` (public keys), `/lock/sign`, `/health`
 - [x] ✅ 2.5 Default model: `/api/llm` calls Claude with the site's key (Worker secret), so visitors without a key can chat (manifest `publisher_funded: true`). Code: `worker/src/llm-proxy.js`, `demo-sites/railco/worker.js`
 - [ ] 2.6 Worker: Freeze state in KV (`GET/POST /freeze/:sub`)
-- [ ] 2.7 Deploy RailCo (site + `/api/llm`) as one Cloudflare Worker on https: `docs/deploy.md`
-- [ ] 2.8 `check_site.mjs` against the **deployed** RailCo: PASS
+- [x] ✅ 2.7 RailCo live at https://revoka-railco.revokaopenagent.workers.dev (one Worker: site + `/api/llm`, see `docs/deploy.md`)
+- [x] ✅ 2.8 `check_site.mjs` against the **deployed** RailCo: **Result: PASS** (all 28 checks, 21 Dec)
 
 ## Phase 3: Bonds, undo and Demo Hotel (28 Dec to 3 Jan)
 - [ ] 3.1 `bonds.js`: `issueBond`, `verifyBond`, `closeBond` + tests
