@@ -22,8 +22,8 @@ Tick a box when it is done. ✅ = already done.
 - [x] ✅ 1.9 Re-run `check_site.mjs`: still PASS
 
 ## Phase 2: Receipts + Worker (22 to 27 Dec)
-- [ ] 2.1 `receipts.js`: hash chain (`hashReceipt`, `appendReceipt`, `verifyChain`) + tests
-- [ ] 2.2 RailCo shows a "Receipts" panel (lock signed → booked)
+- [x] ✅ 2.1 `receipts.js`: hash chain (`hashReceipt`, `appendReceipt`, `verifyChain`) + tests
+- [x] ✅ 2.2 RailCo shows a "Receipts" panel (lock signed → booked)
 - [ ] 2.3 Cloudflare account + `wrangler login`
 - [ ] 2.4 Worker: `/.well-known/revoka.json` (public keys), `/lock/sign`, `/health`
 - [ ] 2.5 Worker: default-model router `/api/llm` that adds our key server-side, so visitors without a key can chat (manifest `publisher_funded: true`)

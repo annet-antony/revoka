@@ -73,6 +73,12 @@ export class RevokaWallet {
   }
 
   /** The Lock for an id, or null. */
+  /** The user's key for signing receipts: { privateKey, kid }. */
+  async signer() {
+    await this.init();
+    return { privateKey: this.privateKey, kid: this.kid };
+  }
+
   getLock(lockId) {
     return this.locks.get(lockId) || null;
   }

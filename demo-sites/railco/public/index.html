@@ -90,6 +90,17 @@
       <div id="lock" aria-live="polite">No Revoka Lock yet.</div>
     </section>
 
+    <section class="panel receipts-panel" aria-labelledby="receipts-heading">
+      <h2 id="receipts-heading">Revoka Receipts</h2>
+      <p class="fine">Every Revoka step is written here, signed by whoever did it (you or RailCo), and linked to the step before. If anyone edits or deletes a step, the check below fails.</p>
+      <ol id="receipt-list" class="receipt-list"><li class="receipt-empty">No receipts yet.</li></ol>
+      <div class="receipt-actions">
+        <button type="button" id="verify-receipts">Verify receipts</button>
+        <button type="button" id="tamper-receipts" class="ghost">Run tamper test</button>
+      </div>
+      <p id="receipt-result" role="status"></p>
+    </section>
+
     <section class="panel ticket-panel" aria-labelledby="ticket-heading">
       <h2 id="ticket-heading">Your ticket</h2>
       <div id="ticket" aria-live="polite">No ticket yet.</div>

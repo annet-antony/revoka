@@ -7,7 +7,7 @@
 // Bookings live in page memory only. Refreshing the page clears them. Nothing is paid
 // and no real train is booked: RailCo is a made-up company.
 import { RailCoData } from "./railco-data.js";
-import { verifyLock, withinLock } from "../vendor/revoka-core.js";
+import { verifyLock, withinLock, appendReceipt, verifyChain, generateKeyPair, calculateJwkThumbprint, exportJWK } from "../vendor/revoka-core.js";
 import { wallet } from "./revoka-wallet.js";
 
 export class RailCoPage {
@@ -20,6 +20,10 @@ export class RailCoPage {
     this.wallet = lockWallet;
     /** Lock ids already used for a booking: a Lock books once (no replay). */
     this.usedLocks = new Set();
+    /** Revoka Receipts: the signed, hash-chained log of this tab's Revoka events. */
+    this.receipts = [];
+    this.receiptQueue = Promise.resolve();
+    this.siteKey = null;
     /** Bookings made in this tab. */
     this.bookings = [];
     /** The last search the page shows, or null. */
@@ -60,6 +64,9 @@ export class RailCoPage {
       payment: "No payment online in this demo. Nothing is charged.",
       lastSearch: this.lastSearch ? structuredClone(this.lastSearch) : null,
       lastBooking: this.lastBooking ? structuredClone(this.lastBooking) : null,
+      receipts: this.receipts.map(({ receipt }) => ({
+        seq: receipt.seq, event: receipt.event, actor: receipt.actor, ref: receipt.ref, at: receipt.at,
+      })),
     };
   }
 
@@ -208,6 +215,11 @@ export class RailCoPage {
       maxQuantity: maxPassengers,
     });
     this.lastLock = lock;
+    await this.addReceipt("user", {
+      event: "lock.signed",
+      ref: lock.lockId,
+      data: { site: this.site, route: `${from} → ${to}`, date, maxQuantity: maxPassengers, maxPriceEuros },
+    });
     this.render();
     return lock;
   }
@@ -265,7 +277,9 @@ export class RailCoPage {
         seenJti: new Set(this.usedLocks),
       });
     } catch (error) {
-      return { ok: false, field: "lockId", reason: `Revoka Lock refused: ${error.message} Nothing was booked.` };
+      const reason = `Revoka Lock refused: ${error.message} Nothing was booked.`;
+      await this.addReceipt("site", { event: "check.failed", ref: args.lockId, data: { reason } });
+      return { ok: false, field: "lockId", reason };
     }
     const check = this.checkBooking(args);
     if (!check.ok) {
@@ -273,16 +287,90 @@ export class RailCoPage {
     }
     const fit = this.fitsLock(payload, check);
     if (!fit.ok) {
-      return { ...fit, reason: `${fit.reason} Nothing was booked.` };
+      const reason = `${fit.reason} Nothing was booked.`;
+      await this.addReceipt("site", {
+        event: "check.failed",
+        ref: payload.jti,
+        data: { reason, asked: { trainId: args.trainId, passengers: args.passengers } },
+      });
+      return { ...fit, reason };
     }
     const result = this.bookTicket(args);
     if (result.ok) {
       this.usedLocks.add(payload.jti);
       result.booking.lockId = payload.jti;
       this.lastBooking.lockId = payload.jti;
+      await this.addReceipt("site", { event: "check.passed", ref: payload.jti });
+      await this.addReceipt("site", {
+        event: "action.done",
+        ref: payload.jti,
+        data: { code: result.booking.code, trainId: result.booking.trainId, date: result.booking.date, passengers: result.booking.passengers, total: result.booking.total },
+      });
       this.render();
     }
     return result;
+  }
+
+  // ---------------------------------------------------------------- Revoka Receipts
+
+  /** RailCo's own signing key for the receipts it writes. Made once, never leaves this tab. */
+  async siteSigner() {
+    if (!this.siteKey) {
+      this.siteKey = (async () => {
+        const keys = await generateKeyPair("EdDSA", { crv: "Ed25519", extractable: false });
+        const kid = await calculateJwkThumbprint(await exportJWK(keys.publicKey));
+        return { ...keys, kid };
+      })();
+    }
+    return this.siteKey;
+  }
+
+  /**
+   * Add a receipt signed by its actor: "user" (the wallet's key) or "site" (RailCo's key).
+   * Appends run one after another, so two events never get the same seq.
+   */
+  addReceipt(actor, entry) {
+    this.receiptQueue = this.receiptQueue.then(async () => {
+      const signer = actor === "user" ? await this.wallet.signer() : await this.siteSigner();
+      this.receipts = await appendReceipt(this.receipts, { ...entry, actor }, signer.privateKey, signer.kid);
+    });
+    return this.receiptQueue;
+  }
+
+  /**
+   * The public key for a receipt. The signer must match the actor: a "site" receipt signed
+   * with the user's key (or the other way round) is refused.
+   */
+  async receiptKey(kid, receipt) {
+    if (receipt.actor === "user") {
+      return this.wallet.publicKeyFor(kid);
+    }
+    const site = await this.siteSigner();
+    if (receipt.actor === "site" && kid === site.kid) {
+      return site.publicKey;
+    }
+    throw new Error(`Key ${kid} may not sign "${receipt.actor}" receipts.`);
+  }
+
+  /** Check the whole receipt chain: order, links and signatures. */
+  async verifyReceipts(chain = this.receipts) {
+    await this.receiptQueue;
+    return verifyChain(chain, (kid, receipt) => this.receiptKey(kid, receipt));
+  }
+
+  /**
+   * Demo for judges: edit a COPY of the chain the way a cheater would (change the last
+   * receipt) and show that verification catches it. The real chain is not touched.
+   */
+  async tamperTest() {
+    await this.receiptQueue;
+    if (!this.receipts.length) {
+      return { ok: false, reason: "There are no receipts yet. Book with the assistant first." };
+    }
+    const copy = structuredClone(this.receipts);
+    const last = copy[copy.length - 1].receipt;
+    last.data = { ...(last.data || {}), total: "€0.00", note: "edited by a cheater" };
+    return this.verifyReceipts(copy);
   }
 
   // ---------------------------------------------------------------- rendering
@@ -295,6 +383,7 @@ export class RailCoPage {
     PageView.renderResults(this.lastSearch);
     PageView.renderTicket(this.lastBooking);
     PageView.renderLock(this.lastLock);
+    PageView.renderReceipts(this.receipts);
   }
 }
 
@@ -334,6 +423,8 @@ class PageView {
     document.querySelector("#results").addEventListener("submit", PageView.onBook);
     document.querySelector("#cancellation-rule").textContent = RailCoData.CANCELLATION_RULE;
     document.querySelector("#station-list").textContent = RailCoData.STATIONS.join(", ");
+    document.querySelector("#verify-receipts").addEventListener("click", PageView.onVerify);
+    document.querySelector("#tamper-receipts").addEventListener("click", PageView.onTamper);
     PageView.renderRoutes();
   }
 
@@ -510,6 +601,64 @@ class PageView {
       list.append(PageView.el("dt", "", k), PageView.el("dd", "", v));
     }
     box.append(list);
+  }
+
+  static EVENT_LABELS = {
+    "lock.signed": "You signed a Revoka Lock",
+    "check.passed": "RailCo verified the Lock",
+    "check.failed": "RailCo blocked a request",
+    "action.done": "RailCo booked the ticket",
+  };
+
+  static renderReceipts(chain) {
+    const list = document.querySelector("#receipt-list");
+    if (!list) {
+      return;
+    }
+    list.replaceChildren();
+    if (!chain.length) {
+      list.append(PageView.el("li", "receipt-empty", "No receipts yet."));
+      return;
+    }
+    for (const { receipt } of chain) {
+      const item = PageView.el("li", `receipt receipt-${receipt.event.replace(".", "-")}`);
+      const head = PageView.el("div", "receipt-head");
+      head.append(
+        PageView.el("span", "receipt-seq", `#${receipt.seq}`),
+        PageView.el("strong", "", PageView.EVENT_LABELS[receipt.event] || receipt.event),
+        PageView.el("span", "receipt-time", new Date(receipt.at * 1000).toLocaleTimeString()),
+      );
+      const detail = receipt.data?.reason || (receipt.data?.code ? `${receipt.data.code}, ${receipt.data.total}` : receipt.data?.route ? `${receipt.data.route}, up to ${receipt.data.maxQuantity}, €${receipt.data.maxPriceEuros}` : "");
+      item.append(head);
+      if (detail) {
+        item.append(PageView.el("div", "receipt-detail", detail));
+      }
+      item.append(PageView.el("div", "receipt-hash", `signed by ${receipt.actor} · links to ${receipt.prevHash === "GENESIS" ? "start" : receipt.prevHash.slice(0, 10) + "…"}`));
+      list.append(item);
+    }
+  }
+
+  static async onVerify() {
+    const out = document.querySelector("#receipt-result");
+    const result = await App.page.verifyReceipts();
+    out.className = result.ok ? "receipt-ok" : "receipt-bad";
+    out.textContent = result.ok
+      ? `✓ All ${result.length} receipts are signed and linked. Nothing was changed or removed.`
+      : `✗ ${result.reason}`;
+  }
+
+  static async onTamper() {
+    const out = document.querySelector("#receipt-result");
+    const result = await App.page.tamperTest();
+    if (result.reason && !("brokenAt" in result)) {
+      out.className = "";
+      out.textContent = result.reason;
+      return;
+    }
+    out.className = result.ok ? "receipt-bad" : "receipt-ok";
+    out.textContent = result.ok
+      ? "Tampering was NOT detected. This is a bug."
+      : `Tamper test: a copy with the last total changed to €0.00 was caught. ${result.reason} Your real receipts are unchanged.`;
   }
 
   static renderTicket(booking) {

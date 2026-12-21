@@ -99,6 +99,22 @@ main { padding-top: 24px; padding-bottom: 64px; }
 #ticket dt, #lock dt { color: var(--rc-muted); }
 #ticket dd, #lock dd { margin: 0; font-weight: 600; }
 .lock-panel { border-left: 6px solid var(--rc-teal); }
+.receipt-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 10px; }
+.receipt { border: 1px solid var(--rc-line); border-left: 5px solid var(--rc-navy); border-radius: 10px; padding: 10px 14px; }
+.receipt-lock-signed { border-left-color: var(--rc-teal); }
+.receipt-check-failed { border-left-color: #b3132f; }
+.receipt-action-done { border-left-color: #2f855a; }
+.receipt-head { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.receipt-seq { color: var(--rc-muted); font-variant-numeric: tabular-nums; }
+.receipt-time { margin-left: auto; color: var(--rc-muted); font-size: .85rem; }
+.receipt-detail { margin-top: 4px; }
+.receipt-hash { margin-top: 4px; color: var(--rc-muted); font-size: .8rem; font-family: ui-monospace, Consolas, monospace; }
+.receipt-empty { color: var(--rc-muted); }
+.receipt-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.receipt-actions button { background: var(--rc-navy); color: #fff; border: 0; border-radius: 4px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+.receipt-actions button.ghost { background: #fff; color: var(--rc-navy); border: 2px solid var(--rc-navy); }
+.receipt-ok { color: #2f855a; font-weight: 600; }
+.receipt-bad { color: #b3132f; font-weight: 600; }
 .fine { color: var(--rc-muted); font-size: .9rem; }
 .footer { background: var(--rc-deep); color: #cfe3f5; padding: 22px 0; font-size: .9rem; }
 

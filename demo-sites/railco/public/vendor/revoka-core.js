@@ -122,6 +122,10 @@ function encode2(input) {
 }
 
 // ../../node_modules/jose/dist/webapi/lib/validate.js
+function assertUint8Array(input, label) {
+  if (!(input instanceof Uint8Array))
+    throw new TypeError(`${label} must be an instance of Uint8Array`);
+}
 function isObject(input) {
   if (typeof input != "object" || input === null || Object.prototype.toString.call(input) !== "[object Object]")
     return false;
@@ -595,6 +599,12 @@ async function verifyCompact(jws, shared, key) {
   return verifySignature({ payload, protected: protectedHeader, signature }, shared, key, encodeCompactUnencodedPayload);
 }
 
+// ../../node_modules/jose/dist/webapi/jws/compact/verify.js
+async function compactVerify(jws, key, options) {
+  const [result] = await verifyCompact(jws, prepareVerify(options), key);
+  return result;
+}
+
 // ../../node_modules/jose/dist/webapi/lib/jwt_claims_set.js
 var epoch = (date) => Math.floor(date.getTime() / 1e3);
 var multipliers = {
@@ -790,6 +800,23 @@ async function createCompactSignature(payload, protectedHeader, crit, key, rejec
   const [jws] = await createSignature([payload, protectedHeader, void 0, crit], key, rejectUnencoded);
   return `${jws.protected}.${jws.payload}.${jws.signature}`;
 }
+
+// ../../node_modules/jose/dist/webapi/jws/compact/sign.js
+var CompactSign = class {
+  #payload;
+  #protectedHeader;
+  constructor(payload) {
+    assertUint8Array(payload, "payload"), this.#payload = payload;
+  }
+  setProtectedHeader(protectedHeader) {
+    return assertNotSet(this.#protectedHeader, "setProtectedHeader"), this.#protectedHeader = protectedHeader, this;
+  }
+  async sign(key, options) {
+    return createCompactSignature(this.#payload, this.#protectedHeader, options?.crit, key, () => {
+      throw new TypeError("use the flattened module for creating JWS with b64: false");
+    });
+  }
+};
 
 // ../../node_modules/jose/dist/webapi/jwt/sign.js
 var SignJWT_base = JWTClaimsBuilder;
@@ -1011,14 +1038,109 @@ function withinLock(payload, action) {
   if (action.quantity > payload.limits.maxQuantity) return { ok: false, reason: `${action.quantity} is more than the Lock's limit of ${payload.limits.maxQuantity}.` };
   return { ok: true };
 }
+
+// src/receipts.js
+var RECEIPT_VERSION = "revoka.receipt/0.1";
+var GENESIS = "GENESIS";
+var RECEIPT_EVENTS = [
+  "lock.signed",
+  "check.passed",
+  "check.failed",
+  "action.done",
+  "bond.issued",
+  "undo.requested",
+  "undo.done",
+  "freeze.on",
+  "freeze.off"
+];
+var RECEIPT_ACTORS = ["user", "agent", "site", "worker"];
+var encoder2 = new TextEncoder();
+var decoder2 = new TextDecoder();
+function canonicalJson(value) {
+  if (value === null || typeof value === "boolean" || typeof value === "string") {
+    return JSON.stringify(value);
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new Error("Receipts cannot hold NaN or Infinity.");
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((v) => canonicalJson(v === void 0 ? null : v)).join(",")}]`;
+  }
+  if (typeof value === "object") {
+    const keys = Object.keys(value).filter((k) => value[k] !== void 0).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;
+  }
+  throw new Error(`Receipts cannot hold a ${typeof value}.`);
+}
+function base64url(bytes) {
+  let text = "";
+  for (const b of bytes) text += String.fromCharCode(b);
+  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function hashReceipt(receipt) {
+  const digest2 = await crypto.subtle.digest("SHA-256", encoder2.encode(canonicalJson(receipt)));
+  return base64url(new Uint8Array(digest2));
+}
+async function appendReceipt(chain, entry, privateKey, kid) {
+  if (!kid) throw new Error("A kid is needed so readers know which key signed the receipt.");
+  if (!RECEIPT_EVENTS.includes(entry?.event)) throw new Error(`Unknown receipt event "${entry?.event}".`);
+  if (!RECEIPT_ACTORS.includes(entry?.actor)) throw new Error(`Unknown receipt actor "${entry?.actor}".`);
+  const last = chain.length ? chain[chain.length - 1].receipt : null;
+  const receipt = {
+    v: RECEIPT_VERSION,
+    seq: chain.length,
+    prevHash: last ? await hashReceipt(last) : GENESIS,
+    at: entry.at ?? Math.floor(Date.now() / 1e3),
+    event: entry.event,
+    actor: entry.actor,
+    ref: entry.ref,
+    data: entry.data
+  };
+  const sig2 = await new CompactSign(encoder2.encode(canonicalJson(receipt))).setProtectedHeader({ alg: "EdDSA", kid, typ: "revoka-receipt+jws" }).sign(privateKey);
+  return [...chain, { receipt, sig: sig2 }];
+}
+async function verifyChain(chain, getPublicKey) {
+  let prevHash = GENESIS;
+  for (let i = 0; i < chain.length; i++) {
+    const { receipt, sig: sig2 } = chain[i] || {};
+    const fail = (reason) => ({ ok: false, brokenAt: i, reason: `Receipt #${i}: ${reason}` });
+    if (!receipt || !sig2) return fail("missing receipt or signature.");
+    if (receipt.v !== RECEIPT_VERSION) return fail(`unknown version ${receipt.v}.`);
+    if (receipt.seq !== i) return fail(`expected seq ${i}, found ${receipt.seq} (a receipt was removed or moved).`);
+    if (receipt.prevHash !== prevHash) return fail("prevHash does not match the receipt before it (the chain was changed).");
+    let header;
+    try {
+      header = decodeProtectedHeader(sig2);
+    } catch {
+      return fail("signature is not readable.");
+    }
+    if (header.alg !== "EdDSA" || header.typ !== "revoka-receipt+jws") return fail("signature has the wrong type.");
+    try {
+      const key = await getPublicKey(header.kid, receipt);
+      const { payload } = await compactVerify(sig2, key, { algorithms: ["EdDSA"] });
+      if (decoder2.decode(payload) !== canonicalJson(receipt)) return fail("receipt text differs from what was signed (edited).");
+    } catch (error) {
+      return fail(`signature check failed (${error.message}).`);
+    }
+    prevHash = await hashReceipt(receipt);
+  }
+  return { ok: true, length: chain.length, head: prevHash };
+}
 export {
+  GENESIS,
   LOCK_TYPE,
   LOCK_VERSION,
+  RECEIPT_VERSION,
+  appendReceipt,
   calculateJwkThumbprint,
+  canonicalJson,
   decodeJwt,
   exportJWK,
   generateKeyPair,
+  hashReceipt,
   signLock,
+  verifyChain,
   verifyLock,
   withinLock
 };

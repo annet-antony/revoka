@@ -87,3 +87,46 @@ test("a refused booking does not use up the Lock", async () => {
   const good = await page.agentBookTicket({ lockId: lock.lockId, trainId: "RC101", date, passengers: 1, name: "Ana Silva" });
   assert.equal(good.ok, true, good.reason);
 });
+
+test("receipts: a Lock booking writes 3 signed, linked receipts", async () => {
+  const { page } = setup();
+  const lock = await lockFor(page);
+  await page.agentBookTicket({ lockId: lock.lockId, trainId: "RC101", date, passengers: 1, name: "Ana Silva" });
+  await page.receiptQueue;
+  assert.deepEqual(page.receipts.map((r) => r.receipt.event), ["lock.signed", "check.passed", "action.done"]);
+  assert.deepEqual(page.receipts.map((r) => r.receipt.actor), ["user", "site", "site"]);
+  const result = await page.verifyReceipts();
+  assert.equal(result.ok, true, result.reason);
+});
+
+test("receipts: a blocked booking is recorded as check.failed", async () => {
+  const { page } = setup();
+  const lock = await lockFor(page);
+  await page.agentBookTicket({ lockId: lock.lockId, trainId: "RC101", date, passengers: 4, name: "Ana Silva" });
+  await page.receiptQueue;
+  const last = page.receipts.at(-1).receipt;
+  assert.equal(last.event, "check.failed");
+  assert.match(last.data.reason, /Blocked by Revoka Lock/);
+});
+
+test("receipts: the tamper test is caught and the real chain stays valid", async () => {
+  const { page } = setup();
+  const lock = await lockFor(page);
+  await page.agentBookTicket({ lockId: lock.lockId, trainId: "RC101", date, passengers: 1, name: "Ana Silva" });
+  const tampered = await page.tamperTest();
+  assert.equal(tampered.ok, false);
+  assert.equal(tampered.brokenAt, 2);
+  assert.equal((await page.verifyReceipts()).ok, true);
+});
+
+test("receipts: a site receipt signed with the user's key is refused", async () => {
+  const { page, wallet } = setup();
+  await lockFor(page);
+  await page.receiptQueue;
+  const { appendReceipt } = await import("../public/vendor/revoka-core.js");
+  const user = await wallet.signer();
+  const forged = await appendReceipt(page.receipts, { event: "action.done", actor: "site", data: { total: "€0.00" } }, user.privateKey, user.kid);
+  const result = await page.verifyReceipts(forged);
+  assert.equal(result.ok, false);
+  assert.equal(result.brokenAt, 1);
+});
