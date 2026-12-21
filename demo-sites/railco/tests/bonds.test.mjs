@@ -5,12 +5,16 @@ import assert from "node:assert/strict";
 import { RailCoPage } from "../public/js/app.js";
 import { RailCoData } from "../public/js/railco-data.js";
 import { RevokaWallet } from "../public/js/revoka-wallet.js";
+import { makeIssuer } from "../../../worker/test/fake-issuer.mjs";
 
 const SITE = "https://railco.example";
+// A real Revoka ID issuer, in memory: Locks get attested, sites run Revoka Check.
+const ID = await makeIssuer({ audiences: [SITE, "https://demo-hotel.example"] });
+const newWallet = () => new RevokaWallet({ issuer: ID.issuer, http: ID.http, persist: false });
 const date = (() => { const d = new Date(); d.setDate(d.getDate() + 5); return RailCoData.today(d); })();
 
 async function bookWithAgent() {
-  const page = new RailCoPage({ site: SITE, lockWallet: new RevokaWallet() });
+  const page = new RailCoPage({ site: SITE, lockWallet: newWallet(), fetchJson: ID.fetchJson });
   const lock = await page.requestBookingLock({ from: "Northport", to: "Lakeside", date, maxPassengers: 1, maxPriceEuros: 40 });
   const result = await page.agentBookTicket({ lockId: lock.lockId, trainId: "RC101", date, passengers: 1, name: "Ana Silva" });
   assert.equal(result.ok, true, result.reason);
@@ -75,4 +79,16 @@ test("refund rule: full until 24 h before departure, then half, nothing after", 
   assert.equal(RailCoPage.refundCents(booking, departs - 48 * 3600), 5000);
   assert.equal(RailCoPage.refundCents(booking, departs - 3600), 2500);
   assert.equal(RailCoPage.refundCents(booking, departs + 60), 0);
+});
+
+test("Undo my trip: undoes every open Bond, each with its own closure certificate", async () => {
+  const { page } = await bookWithAgent();
+  const lock = await page.requestBookingLock({ from: "Northport", to: "Lakeside", date, maxPassengers: 1, maxPriceEuros: 40 });
+  assert.equal((await page.agentBookTicket({ lockId: lock.lockId, trainId: "RC103", date, passengers: 1, name: "Ana Silva" })).ok, true);
+  assert.equal(page.tripToUndo().length, 2);
+  const r = await page.undoTrip();
+  assert.equal(r.ok, true);
+  assert.equal(r.undone, 2);
+  assert.equal(page.tripToUndo().length, 0);
+  for (const entry of page.bonds.values()) assert.equal(entry.closure.certificate.outcome, "undone");
 });

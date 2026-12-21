@@ -72,3 +72,29 @@ npm run deploy
 ```
 
 Its address is `https://revoka-hotel.<your-subdomain>.workers.dev`.
+
+## Revoka ID (issuer for Revoka Check and Freeze)
+
+Both sites trust one issuer, `https://revoka-id.revokaopenagent.workers.dev`
+(`demo-sites/*/public/js/revoka-config.js`). Deploy it once:
+
+```powershell
+cd "C:\Users\anton\Documents\My Projects\revoka"
+node scripts/gen-keys.mjs --name issuer
+cd worker
+npx wrangler deploy
+Get-Content ..\keys\issuer.private.jwk.json -Raw | npx wrangler secret put REVOKA_SIGNING_JWK
+```
+
+- `wrangler deploy` creates the `REVOKA_STATE` KV namespace on the first run.
+- The private key file stays in `keys\` (git ignores it). Never paste it anywhere else.
+- Check: `https://revoka-id.revokaopenagent.workers.dev/.well-known/revoka.json` shows one
+  public key, and no `"d"` field.
+- `ALLOWED_AUDIENCES` in `worker/wrangler.toml` lists the sites it vouches for.
+
+Then redeploy both sites (`npm run deploy` in `demo-sites\railco` and `demo-sites\demo-hotel`).
+
+Local testing: put `REVOKA_SIGNING_JWK='<contents of keys/issuer.private.jwk.json>'` in
+`worker/.dev.vars`, run `npx wrangler dev --port 8790` in `worker`, and run each site with
+`npm run dev` (use `--inspector-port` if two `wrangler dev` runs clash). Pages on
+127.0.0.1 use the local issuer automatically.

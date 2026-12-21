@@ -3,8 +3,15 @@ import { generateKeyPair, exportJWK, calculateJwkThumbprint } from "jose";
 import { mkdir, writeFile, access } from "node:fs/promises";
 
 const force = process.argv.includes("--force");
-const privatePath = "keys/dev.private.jwk.json";
-const publicPath = "keys/dev.public.jwk.json";
+// --name issuer writes keys/issuer.*.jwk.json (the Revoka ID signing key). Default: dev.
+const nameAt = process.argv.indexOf("--name");
+const name = nameAt > 0 ? process.argv[nameAt + 1] : "dev";
+if (!/^[a-z0-9-]+$/.test(name || "")) {
+  console.error("Use --name with lowercase letters, digits or dashes, like --name issuer.");
+  process.exit(1);
+}
+const privatePath = `keys/${name}.private.jwk.json`;
+const publicPath = `keys/${name}.public.jwk.json`;
 
 // 2. Don't overwrite an existing key by accident.
 if (!force) {

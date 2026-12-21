@@ -7,13 +7,17 @@
 // Bookings live in page memory only. Refreshing the page clears them. Nothing is paid:
 // Lumenlake is a made-up hotel.
 import { HotelData } from "./hotel-data.js";
-import { verifyLock, withinLock, appendReceipt, verifyChain, hashReceipt, issueBond, verifyBond, closeBond, verifyClosure, generateKeyPair, calculateJwkThumbprint, exportJWK } from "../vendor/revoka-core.js";
+import { verifyAttestedLock, isFrozen, withinLock, appendReceipt, verifyChain, hashReceipt, issueBond, verifyBond, closeBond, verifyClosure, generateKeyPair, calculateJwkThumbprint, exportJWK } from "../vendor/revoka-core.js";
 import { wallet } from "./revoka-wallet.js";
 
 export class HotelPage {
-  constructor({ site = "https://hotel.example", lockWallet = wallet } = {}) {
+  constructor({ site = "https://hotel.example", lockWallet = wallet, issuer = lockWallet.issuer, fetchJson } = {}) {
     this.site = site;
     this.wallet = lockWallet;
+    /** Revoka Check: the issuers this site trusts, and how it reads their keys. */
+    this.trustedIssuers = [issuer];
+    this.fetchJson = fetchJson;
+    this.issuerKeys = new Map();
     this.usedLocks = new Set();
     this.receipts = [];
     this.receiptQueue = Promise.resolve();
@@ -43,6 +47,7 @@ export class HotelPage {
   getState() {
     return {
       ok: true,
+      partners: [{ name: "RailCo", link: "https://revoka-railco.revokaopenagent.workers.dev/", note: "Partner site. Ask it with its partner tool; book there." }],
       hotel: `${HotelData.NAME}, ${HotelData.TOWN} (fictional demo hotel)`,
       today: HotelData.today(),
       checkIn: HotelData.CHECK_IN,
@@ -204,6 +209,9 @@ export class HotelPage {
       currency: "EUR",
       maxQuantity: maxNights,
     });
+    if (!lock.ok) {
+      return lock;
+    }
     this.lastLock = lock;
     await this.addReceipt("user", {
       event: "lock.signed",
@@ -253,10 +261,21 @@ export class HotelPage {
     }
     let payload;
     try {
-      payload = await verifyLock(entry.token, (kid) => this.wallet.publicKeyFor(kid), {
+      // Revoka Check: the Lock must carry an attestation from a trusted issuer, checked
+      // against the keys that issuer publishes on its official domain. A copy of the used
+      // set: the Lock counts as used only once the booking succeeds.
+      const checked = await verifyAttestedLock(entry.token, entry.attestation, {
         expectedSite: this.site,
+        trustedIssuers: this.trustedIssuers,
         seenJti: new Set(this.usedLocks),
+        fetchJson: this.fetchJson,
+        cache: this.issuerKeys,
       });
+      // Revoka Freeze: ask the issuer whether the visitor froze this wallet. Fails closed.
+      if (await isFrozen(checked.issuer, checked.jkt, { fetchJson: this.fetchJson })) {
+        throw new Error("The visitor has frozen their Revoka wallet, so Lumenlake accepts no agent actions.");
+      }
+      payload = checked.payload;
     } catch (error) {
       const reason = `Revoka Lock refused: ${error.message} Nothing was booked.`;
       await this.addReceipt("site", { event: "check.failed", ref: args.lockId, data: { reason } });
@@ -366,7 +385,7 @@ export class HotelPage {
       return { ok: false, field: "bondId", reason: "This Bond expired at check-in, so the booking can no longer be cancelled." };
     }
     const refundCents = HotelPage.refundCents(entry.booking);
-    return { ok: true, booking: HotelPage.bookingView(entry.booking), refundCents, refund: HotelData.euros(refundCents) };
+    return { ok: true, bondId: entry.bond.bondId, booking: HotelPage.bookingView(entry.booking), refundCents, refund: HotelData.euros(refundCents) };
   }
 
   /** Undo a booking by its Revoka Bond (the visitor confirms first). */
@@ -494,6 +513,10 @@ class PageView {
     document.querySelector("#results").addEventListener("submit", PageView.onBook);
     document.querySelector("#cancellation-rule").textContent = HotelData.CANCELLATION_RULE;
     document.querySelector("#verify-receipts").addEventListener("click", PageView.onVerify);
+    document.querySelector("#freeze-toggle").addEventListener("click", PageView.onFreeze);
+    document.querySelector("#undo-trip").addEventListener("click", PageView.onUndoTrip);
+    PageView.renderFreeze(null);
+    App.page.wallet.freezeStatus().then(PageView.renderFreeze);
     document.querySelector("#tamper-receipts").addEventListener("click", PageView.onTamper);
     PageView.renderRoomCards();
   }
@@ -662,6 +685,44 @@ class PageView {
     }
   }
 
+  /** Undo every open booking on this page, after one confirmation that lists them all. */
+  static async onUndoTrip() {
+    const trip = App.page.tripToUndo();
+    if (!trip.length) {
+      return;
+    }
+    const lines = trip.map((c) => `• ${c.booking.code}: refund ${c.refund}`).join("\n");
+    if (!window.confirm(`Undo your whole trip with Lumenlake?\n${lines}\nEach booking is cancelled under its Revoka Bond.`)) {
+      return;
+    }
+    await App.page.undoTrip();
+  }
+
+  /** Draw the Freeze switch. frozen: true, false, or null (unknown). */
+  static renderFreeze(frozen) {
+    const button = document.querySelector("#freeze-toggle");
+    const state = document.querySelector("#freeze-state");
+    if (!button || !state) {
+      return;
+    }
+    button.classList.toggle("is-frozen", frozen === true);
+    button.textContent = frozen ? "Unfreeze my agent" : "Freeze my agent";
+    state.className = frozen ? "fine freeze-state-on" : "fine";
+    state.textContent =
+      frozen === true ? "Frozen: no site accepts agent actions signed by your Revoka wallet, even with a Lock you signed before."
+      : frozen === false ? "Not frozen. Freeze stops every agent action at once, on every Revoka site that checks your wallet."
+      : "Revoka ID cannot be reached, so sites treat your wallet as frozen (they fail safe).";
+  }
+
+  static async onFreeze() {
+    const wallet = App.page.wallet;
+    const want = !wallet.frozen;
+    const result = await wallet.setFrozen(want);
+    PageView.renderFreeze(result.ok ? result.frozen : null);
+    await App.page.addReceipt("user", { event: want ? "freeze.on" : "freeze.off", ref: wallet.kid });
+    App.page.render();
+  }
+
   static async onUndo(bondId) {
     const check = App.page.checkCancel({ bondId });
     if (!check.ok) {
@@ -682,6 +743,8 @@ class PageView {
     "bond.issued": "Lumenlake signed an undo Bond",
     "undo.requested": "You asked to undo",
     "undo.done": "Lumenlake cancelled and refunded",
+    "freeze.on": "You froze your agent",
+    "freeze.off": "You unfroze your agent",
   };
 
   static renderReceipts(chain) {

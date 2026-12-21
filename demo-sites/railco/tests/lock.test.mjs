@@ -4,13 +4,17 @@ import assert from "node:assert/strict";
 import { RailCoPage } from "../public/js/app.js";
 import { RailCoData } from "../public/js/railco-data.js";
 import { RevokaWallet } from "../public/js/revoka-wallet.js";
+import { makeIssuer } from "../../../worker/test/fake-issuer.mjs";
 
 const SITE = "https://railco.example";
+// A real Revoka ID issuer, in memory: Locks get attested, sites run Revoka Check.
+const ID = await makeIssuer({ audiences: [SITE, "https://demo-hotel.example"] });
+const newWallet = () => new RevokaWallet({ issuer: ID.issuer, http: ID.http, persist: false });
 const date = (() => { const d = new Date(); d.setDate(d.getDate() + 5); return RailCoData.today(d); })();
 
 function setup() {
-  const wallet = new RevokaWallet();
-  const page = new RailCoPage({ site: SITE, lockWallet: wallet });
+  const wallet = newWallet();
+  const page = new RailCoPage({ site: SITE, lockWallet: wallet, fetchJson: ID.fetchJson });
   return { wallet, page };
 }
 
@@ -72,11 +76,11 @@ test("a Lock books only once", async () => {
 
 test("a Lock for another site is refused", async () => {
   const { wallet, page } = setup();
-  const other = new RailCoPage({ site: "https://demo-hotel.example", lockWallet: wallet });
+  const other = new RailCoPage({ site: "https://demo-hotel.example", lockWallet: wallet, fetchJson: ID.fetchJson });
   const lock = await lockFor(other);
   const r = await page.agentBookTicket({ lockId: lock.lockId, trainId: "RC101", date, passengers: 1, name: "Ana Silva" });
   assert.equal(r.ok, false);
-  assert.match(r.reason, /aud/);
+  assert.match(r.reason, /attestation is for|aud/);
 });
 
 test("a refused booking does not use up the Lock", async () => {
@@ -129,4 +133,42 @@ test("receipts: a site receipt signed with the user's key is refused", async () 
   const result = await page.verifyReceipts(forged);
   assert.equal(result.ok, false);
   assert.equal(result.brokenAt, 1);
+});
+
+// ---- Revoka Check and Revoka Freeze (Phase 3)
+
+test("Revoka Check: a Lock without an issuer attestation is refused", async () => {
+  const { wallet, page } = setup();
+  const lock = await lockFor(page);
+  wallet.getLock(lock.lockId).attestation = null;
+  const r = await page.agentBookTicket({ lockId: lock.lockId, trainId: "RC101", date, passengers: 1, name: "Ana Silva" });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /no issuer attestation/);
+});
+
+test("Revoka Check: an issuer the site does not trust is refused", async () => {
+  const rogue = await makeIssuer({ origin: "https://rogue-id.example", audiences: [SITE] });
+  const wallet = new RevokaWallet({ issuer: rogue.issuer, http: rogue.http, persist: false });
+  const page = new RailCoPage({ site: SITE, lockWallet: wallet, issuer: ID.issuer, fetchJson: ID.fetchJson });
+  const lock = await lockFor(page);
+  assert.equal(lock.ok, true);
+  const r = await page.agentBookTicket({ lockId: lock.lockId, trainId: "RC101", date, passengers: 1, name: "Ana Silva" });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /not a trusted Revoka issuer/);
+  assert.equal(page.bookings.length, 0);
+});
+
+test("Revoka Freeze: after the visitor freezes, a Lock signed before is refused too", async () => {
+  const { wallet, page } = setup();
+  const lock = await lockFor(page);
+  assert.equal((await wallet.setFrozen(true)).frozen, true);
+  const r = await page.agentBookTicket({ lockId: lock.lockId, trainId: "RC101", date, passengers: 1, name: "Ana Silva" });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /frozen/);
+  const next = await lockFor(page);
+  assert.equal(next.ok, false);
+  assert.match(next.reason, /frozen/);
+  assert.equal((await wallet.setFrozen(false)).frozen, false);
+  const again = await lockFor(page);
+  assert.equal(again.ok, true);
 });

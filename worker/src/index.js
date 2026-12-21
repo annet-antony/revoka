@@ -1,16 +1,9 @@
-// Cloudflare Worker: signing service + Freeze state.
-// Routes (TODO):
-//   GET  /.well-known/revoka.json   -> public JWKS + agent metadata (used by Revoka Check)
-//   POST /lock/sign                 -> sign a USER-CONFIRMED intent
-//   GET  /freeze/:sub               -> { frozen: boolean }
-//   POST /freeze/:sub               -> turn Freeze on/off (user only)
-//   POST /receipts                  -> append to receipt chain
+// Revoka ID Worker: the issuer behind Revoka Check and Revoka Freeze.
+// Routes and rules live in ./issuer.js. Deploy steps: docs/deploy.md
+import { handleIssuer } from "./issuer.js";
 
 export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (url.pathname === '/health') return Response.json({ ok: true });
-    // TODO: route table
-    return new Response('Not found', { status: 404 });
+  fetch(request, env) {
+    return handleIssuer(request, env);
   },
 };

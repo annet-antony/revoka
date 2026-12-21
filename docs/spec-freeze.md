@@ -1,22 +1,25 @@
 # Revoka Freeze: spec
 
-Status: DRAFT / TODO
+Status: implemented (v0.1). Code: `packages/revoka-js/src/freeze.js`, issuer `worker/src/issuer.js`.
 
 ## Purpose
-TODO: one paragraph. What problem does this solve, for whom?
 
-## Data format
-TODO: link the JSON Schema in `schemas/` and show one example.
+One switch, held only by the visitor, that stops every agent action made with their
+wallet at once, including Locks they signed before.
 
-## Protocol steps
-1. TODO
-2. TODO
+## Flow
 
-## Verification rules (what a receiving site MUST check)
-- TODO
+1. The visitor clicks **Freeze my agent**. The wallet signs a request
+   (`typ: revoka-freeze+jws`, payload `{ v, frozen, iat, t }`) with its own key, and puts
+   the public key in the header.
+2. `POST {issuer}/freeze { token }`. The issuer checks the signature, that the request is
+   under 2 minutes old, and that it is newer than the last one it recorded (so an old
+   "unfreeze" cannot be replayed). It stores `freeze:<jkt>` in KV.
+3. Every site asks `GET {issuer}/freeze/<jkt>` before an agent action. **It fails
+   closed**: if the issuer cannot be reached, the answer is "frozen".
+4. While frozen, the issuer also refuses new attestations (423).
 
-## Failure modes and what happens
-- TODO
+Only the key holder can freeze or unfreeze: nobody else can sign for that key.
 
-## Security notes
-- TODO: replay, expiry, key rotation, scope
+Tests: `packages/revoka-js/test/check.test.js`, `worker/test/issuer.test.mjs`,
+`demo-sites/*/tests/`.

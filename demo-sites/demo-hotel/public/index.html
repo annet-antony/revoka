@@ -79,14 +79,19 @@
 
     <section class="panel lock-panel" aria-labelledby="lock-heading">
       <h2 id="lock-heading">Your Revoka Lock</h2>
-      <p class="fine">The concierge can only book what you allowed here. Each Lock is signed in your browser, works at Lumenlake only, for one booking, for 10 minutes.</p>
+      <p class="fine">The concierge can only book what you allowed here. Each Lock is signed in your browser and vouched for by Revoka ID, works at Lumenlake only, for one booking, for 10 minutes.</p>
       <div id="lock" aria-live="polite">No Revoka Lock yet.</div>
+      <div class="freeze-row">
+        <button type="button" id="freeze-toggle" class="freeze">Freeze my agent</button>
+        <span id="freeze-state" class="fine" aria-live="polite">Checking your Revoka wallet…</span>
+      </div>
     </section>
 
     <section class="panel bonds-panel" aria-labelledby="bonds-heading">
       <h2 id="bonds-heading">Your Revoka Bonds</h2>
       <p class="fine">A Bond is Lumenlake's signed promise that a booking can be undone, and on what terms. Undoing always asks you first, and the hotel answers with a signed closure certificate.</p>
       <div id="bond-list" aria-live="polite"><p class="receipt-empty">No Bonds yet.</p></div>
+      <button type="button" id="undo-trip" class="undo-trip" hidden>Undo my trip</button>
     </section>
 
     <section class="panel receipts-panel" aria-labelledby="receipts-heading">

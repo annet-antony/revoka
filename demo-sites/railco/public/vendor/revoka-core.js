@@ -914,6 +914,34 @@ async function calculateJwkThumbprint(key, digestAlgorithm) {
   return encode2(await digest(digestNames[digestAlgorithm], thumbprintInput));
 }
 
+// ../../node_modules/jose/dist/webapi/key/import.js
+async function importJWK(jwk, alg, options) {
+  if (!isObject(jwk))
+    throw new TypeError("JWK must be an object");
+  const normalized = normalizeJwk(jwk), extractable = validateExtractableOption(options?.extractable), { alg: jwkAlg } = normalized;
+  if (alg ??= jwkAlg, normalized.kty !== "oct" && !alg)
+    throw new TypeError('"alg" argument is required when "jwk.alg" is not present');
+  switch (normalized.kty) {
+    case "oct":
+      if (typeof normalized.k != "string")
+        throw new TypeError('missing "k" (Key Value) Parameter value');
+      return decode(normalized.k);
+    case "AKP": {
+      if (typeof jwkAlg != "string" || !jwkAlg)
+        throw new TypeError('missing "alg" (Algorithm) Parameter value');
+      if (alg !== jwkAlg)
+        throw new TypeError("JWK alg and alg option value mismatch");
+      return jwkToKey(keyAlgorithm(alg), normalized, extractable);
+    }
+    case "RSA":
+    case "EC":
+    case "OKP":
+      return jwkToKey(keyAlgorithm(alg), normalized, extractable);
+    default:
+      throw new JOSENotSupported('Unsupported "kty" (Key Type) Parameter value');
+  }
+}
+
 // ../../node_modules/jose/dist/webapi/util/decode_protected_header.js
 function decodeProtectedHeader(token) {
   let encodedProtectedHeader;
@@ -1005,13 +1033,13 @@ function checkIntent(intent) {
   if (!/^[A-Z]{3}$/.test(currency ?? "")) throw new Error("limits.currency must be a 3-letter code like EUR.");
   if (!Number.isInteger(maxQuantity) || maxQuantity < 1) throw new Error("limits.maxQuantity must be a whole number >= 1.");
 }
-async function signLock(intent, privateKey, kid, { lifetimeSeconds = 600, now = Date.now() } = {}) {
+async function signLock(intent, privateKey, kid, { lifetimeSeconds = 600, now = Date.now(), jwk } = {}) {
   checkIntent(intent);
   if (!kid) throw new Error("A kid is needed so sites know which key to check.");
   const life = Math.min(lifetimeSeconds, MAX_LIFETIME_SECONDS);
   const iat = Math.floor(now / 1e3);
   const { iss, sub, aud, jti, ...rest } = intent;
-  return new SignJWT({ ...rest, v: LOCK_VERSION }).setProtectedHeader({ alg: "EdDSA", kid, typ: LOCK_TYPE }).setIssuer(iss).setSubject(sub).setAudience(aud).setJti(jti).setIssuedAt(iat).setExpirationTime(iat + life).sign(privateKey);
+  return new SignJWT({ ...rest, v: LOCK_VERSION }).setProtectedHeader({ alg: "EdDSA", kid, typ: LOCK_TYPE, ...jwk ? { jwk } : {} }).setIssuer(iss).setSubject(sub).setAudience(aud).setJti(jti).setIssuedAt(iat).setExpirationTime(iat + life).sign(privateKey);
 }
 async function verifyLock(lock, getPublicKey, { expectedSite, seenJti, now = Date.now() } = {}) {
   if (!expectedSite) throw new Error("verifyLock needs expectedSite (this site's origin).");
@@ -1205,6 +1233,121 @@ async function verifyClosure(token, getSitePublicKey, { bond } = {}) {
   }
   return { ok: true, certificate };
 }
+
+// src/check.js
+var ATTEST_TYPE = "revoka-attest+jws";
+var ATTEST_VERSION = "revoka.attest/0.1";
+var ISSUER_VERSION = "revoka.issuer/0.1";
+var SITE_VERSION = "revoka.site/0.1";
+var WELL_KNOWN = "/.well-known/revoka.json";
+var enc2 = new TextEncoder();
+var dec2 = new TextDecoder();
+function b64url(bytes) {
+  let s = "";
+  for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function lockHash(token) {
+  return b64url(await crypto.subtle.digest("SHA-256", enc2.encode(token)));
+}
+function checkOrigin(origin) {
+  let url;
+  try {
+    url = new URL(origin);
+  } catch {
+    throw new Error(`"${origin}" is not a web address.`);
+  }
+  const local = url.hostname === "127.0.0.1" || url.hostname === "localhost";
+  if (url.protocol !== "https:" && !(local && url.protocol === "http:")) throw new Error(`${origin} must use https.`);
+  if (url.origin !== origin) throw new Error(`${origin} must be a bare origin, like https://example.com.`);
+  return url.origin;
+}
+async function resolveKeys(origin, { fetchJson = defaultFetchJson, cache: cache2 } = {}) {
+  checkOrigin(origin);
+  if (cache2?.has(origin)) return cache2.get(origin);
+  const doc = await fetchJson(`${origin}${WELL_KNOWN}`);
+  const named = doc?.issuer || doc?.site;
+  if (named !== origin) throw new Error(`${origin}${WELL_KNOWN} names ${named || "no origin"}, not itself.`);
+  if (![ISSUER_VERSION, SITE_VERSION].includes(doc.v)) throw new Error(`Unknown Revoka document version ${doc.v}.`);
+  if (!Array.isArray(doc.keys?.keys) || !doc.keys.keys.length) throw new Error(`${origin} publishes no keys.`);
+  cache2?.set(origin, doc);
+  return doc;
+}
+async function defaultFetchJson(url) {
+  const res = await fetch(url, { redirect: "error", headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error(`${url} answered ${res.status}.`);
+  return res.json();
+}
+async function keyFromDoc(doc, kid) {
+  const jwk = doc.keys.keys.find((k) => k.kid === kid);
+  if (!jwk) throw new Error(`${doc.issuer || doc.site} does not publish key ${kid}.`);
+  return importJWK({ ...jwk, alg: "EdDSA" }, "EdDSA");
+}
+async function lockSignerKey(lockToken) {
+  const header = decodeProtectedHeader(lockToken);
+  if (!header.jwk) throw new Error("The Lock carries no public key (jwk), so it cannot be checked.");
+  const jkt = await calculateJwkThumbprint(header.jwk);
+  if (header.kid !== jkt) throw new Error("The Lock's kid does not match its key.");
+  return { jkt, key: await importJWK({ ...header.jwk, alg: "EdDSA" }, "EdDSA") };
+}
+async function verifyAttestedLock(lockToken, attestationToken, { expectedSite, trustedIssuers, seenJti, fetchJson, cache: cache2, now = Date.now() }) {
+  if (!attestationToken) throw new Error("Revoka Check failed: the Lock has no issuer attestation.");
+  let claimed;
+  try {
+    claimed = JSON.parse(dec2.decode(Uint8Array.from(atob(attestationToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
+  } catch {
+    throw new Error("Revoka Check failed: the attestation is not readable.");
+  }
+  if (!trustedIssuers?.includes(claimed.iss)) throw new Error(`Revoka Check failed: ${claimed.iss || "an unknown issuer"} is not a trusted Revoka issuer for this site.`);
+  let doc;
+  try {
+    doc = await resolveKeys(claimed.iss, { fetchJson, cache: cache2 });
+  } catch (error) {
+    throw new Error(`Revoka Check failed: could not read the issuer's keys from its official domain (${error.message})`);
+  }
+  let attestation;
+  try {
+    const { payload: payload2 } = await compactVerify(attestationToken, async (header) => {
+      if (header.alg !== "EdDSA" || header.typ !== ATTEST_TYPE) throw new Error("wrong attestation type");
+      return keyFromDoc(doc, header.kid);
+    });
+    attestation = JSON.parse(dec2.decode(payload2));
+  } catch (error) {
+    throw new Error(`Revoka Check failed: the issuer's signature is not valid (${error.message}).`);
+  }
+  if (attestation.v !== ATTEST_VERSION || attestation.iss !== claimed.iss) throw new Error("Revoka Check failed: unknown attestation.");
+  if (attestation.aud !== expectedSite) throw new Error(`Revoka Check failed: the attestation is for ${attestation.aud}.`);
+  if (attestation.lockHash !== await lockHash(lockToken)) throw new Error("Revoka Check failed: the attestation is for a different Lock.");
+  const { jkt, key } = await lockSignerKey(lockToken);
+  if (attestation.cnf?.jkt !== jkt) throw new Error("Revoka Check failed: the Lock was signed by a different wallet key.");
+  if (attestation.exp * 1e3 < now) throw new Error("Revoka Check failed: the attestation has expired.");
+  const payload = await verifyLock(lockToken, () => key, { expectedSite, seenJti, now });
+  if (payload.jti !== attestation.lockJti) throw new Error("Revoka Check failed: Lock id mismatch.");
+  return { payload, jkt, issuer: attestation.iss };
+}
+
+// src/freeze.js
+var FREEZE_TYPE = "revoka-freeze+jws";
+var FREEZE_VERSION = "revoka.freeze/0.1";
+var enc3 = new TextEncoder();
+var dec3 = new TextDecoder();
+async function signFreeze(frozen, privateKey, jwk, { now = Date.now() } = {}) {
+  const kid = await calculateJwkThumbprint(jwk);
+  return new CompactSign(enc3.encode(canonicalJson({ v: FREEZE_VERSION, frozen: !!frozen, iat: Math.floor(now / 1e3), t: now }))).setProtectedHeader({ alg: "EdDSA", typ: FREEZE_TYPE, kid, jwk }).sign(privateKey);
+}
+async function isFrozen(issuer, jkt, { fetchJson } = {}) {
+  try {
+    const get = fetchJson || (async (url) => {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error(String(res.status));
+      return res.json();
+    });
+    const state = await get(`${issuer}/freeze/${encodeURIComponent(jkt)}`);
+    return state?.frozen !== false;
+  } catch {
+    return true;
+  }
+}
 export {
   BOND_VERSION,
   CLOSURE_VERSION,
@@ -1212,16 +1355,25 @@ export {
   LOCK_TYPE,
   LOCK_VERSION,
   RECEIPT_VERSION,
+  WELL_KNOWN,
   appendReceipt,
   calculateJwkThumbprint,
   canonicalJson,
+  checkOrigin,
   closeBond,
   decodeJwt,
   exportJWK,
   generateKeyPair,
   hashReceipt,
+  importJWK,
+  isFrozen,
   issueBond,
+  keyFromDoc,
+  lockHash,
+  resolveKeys,
+  signFreeze,
   signLock,
+  verifyAttestedLock,
   verifyBond,
   verifyChain,
   verifyClosure,

@@ -1,14 +1,20 @@
-name = "revoka-worker"
+# Revoka ID: the issuer service (Revoka Check keys + Revoka Freeze state).
+name = "revoka-id"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# TODO: create a KV namespace for Freeze state + seen jti:
-#   npx wrangler kv namespace create REVOKA_STATE
-# then paste the id below.
-# [[kv_namespaces]]
-# binding = "REVOKA_STATE"
-# id = "TODO"
+[vars]
+# The sites this issuer vouches for (comma separated, exact origins).
+ALLOWED_AUDIENCES = "https://revoka-railco.revokaopenagent.workers.dev,https://revoka-hotel.revokaopenagent.workers.dev,http://127.0.0.1:3001,http://127.0.0.1:3002"
 
-# Secrets (never in this file):
-#   npx wrangler secret put REVOKA_SIGNING_JWK
-# The default-model proxy lives in src/llm-proxy.js and is deployed with each demo site (see docs/deploy.md).
+# Freeze state. Wrangler creates the namespace on the first deploy.
+[[kv_namespaces]]
+binding = "REVOKA_STATE"
+
+[[ratelimits]]
+name = "ATTEST_LIMIT"
+namespace_id = "1002"
+simple = { limit = 30, period = 60 }
+
+# Secret (never in this file):
+#   Get-Content ..\keys\issuer.private.jwk.json -Raw | npx wrangler secret put REVOKA_SIGNING_JWK

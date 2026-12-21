@@ -21,15 +21,18 @@ function checkIntent(intent) {
 /**
  * Sign a confirmed intent. Returns the Lock as a compact string "header.payload.signature".
  * lifetimeSeconds: how long the Lock is valid (default 10 minutes, at most 15).
+ * jwk: optional public JWK of the signer, put in the header (needed for Revoka Check).
  */
-export async function signLock(intent, privateKey, kid, { lifetimeSeconds = 600, now = Date.now() } = {}) {
+export async function signLock(intent, privateKey, kid, { lifetimeSeconds = 600, now = Date.now(), jwk } = {}) {
   checkIntent(intent);
   if (!kid) throw new Error("A kid is needed so sites know which key to check.");
   const life = Math.min(lifetimeSeconds, MAX_LIFETIME_SECONDS);
   const iat = Math.floor(now / 1000);
   const { iss, sub, aud, jti, ...rest } = intent;
   return new SignJWT({ ...rest, v: LOCK_VERSION })
-    .setProtectedHeader({ alg: "EdDSA", kid, typ: LOCK_TYPE })
+    // jwk: the signer's public key, so a site that has never seen this wallet can check
+    // the signature. Revoka Check then ties that key to a trusted issuer (check.js).
+    .setProtectedHeader({ alg: "EdDSA", kid, typ: LOCK_TYPE, ...(jwk ? { jwk } : {}) })
     .setIssuer(iss)
     .setSubject(sub)
     .setAudience(aud)

@@ -4,12 +4,16 @@ import assert from "node:assert/strict";
 import { HotelPage } from "../public/js/app.js";
 import { HotelData } from "../public/js/hotel-data.js";
 import { RevokaWallet } from "../public/js/revoka-wallet.js";
+import { makeIssuer } from "../../../worker/test/fake-issuer.mjs";
 
 const SITE = "https://hotel.example";
+// A real Revoka ID issuer, in memory: Locks get attested, sites run Revoka Check.
+const ID = await makeIssuer({ audiences: [SITE, "https://demo-hotel.example"] });
+const newWallet = () => new RevokaWallet({ issuer: ID.issuer, http: ID.http, persist: false });
 const checkIn = HotelData.addDays(HotelData.today(), 10);
 
 function setup() {
-  return new HotelPage({ site: SITE, lockWallet: new RevokaWallet() });
+  return new HotelPage({ site: SITE, lockWallet: newWallet(), fetchJson: ID.fetchJson });
 }
 
 async function lockFor(page, extra = {}) {
@@ -100,4 +104,14 @@ test("refund rule: all until 48 h before check-in, then all but the first night"
   assert.equal(HotelPage.refundCents(booking, at - 72 * 3600), 23800);
   assert.equal(HotelPage.refundCents(booking, at - 3600), 11900);
   assert.equal(HotelPage.refundCents(booking, at + 60), 0);
+});
+
+test("Revoka Freeze: a frozen wallet cannot book a room", async () => {
+  const page = setup();
+  const lock = await page.requestBookingLock({ checkIn, maxNights: 2, maxPriceEuros: 300 });
+  assert.equal(lock.ok, true, lock.reason);
+  await page.wallet.setFrozen(true);
+  const r = await page.agentBookRoom({ lockId: lock.lockId, roomId: "STD", checkIn, nights: 2, guests: 2, name: "Ana Silva" });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /frozen/);
 });

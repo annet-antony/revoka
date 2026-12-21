@@ -252,3 +252,10 @@ body > dialog button { margin-right: 8px; }
 .bond { border-left-color: var(--rc-teal); }
 .bond button { background: var(--rc-navy); color: #fff; border: 0; border-radius: 4px; padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
 .bond button.ghost { background: #fff; color: var(--rc-navy); border: 2px solid var(--rc-navy); }
+
+/* Revoka Freeze and Undo my trip */
+.freeze-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+button.freeze, button.undo-trip { background: #b3261e; color: #fff; border: 0; border-radius: 4px; padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+button.freeze.is-frozen { background: #fff; color: #b3261e; border: 2px solid #b3261e; }
+button.undo-trip { margin-top: 8px; }
+.freeze-state-on { color: #b3261e; font-weight: 600; }

@@ -18,7 +18,7 @@ ALLOWED_ORIGINS = ""
 # At most 20 chat calls per minute from one visitor (IP address).
 [[ratelimits]]
 name = "LLM_LIMIT"
-namespace_id = "1001"
+namespace_id = "1003"
 simple = { limit = 20, period = 60 }
 
 # Secret, never in this file:

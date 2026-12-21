@@ -25,9 +25,9 @@ Tick a box when it is done. ✅ = already done.
 - [x] ✅ 2.1 `receipts.js`: hash chain (`hashReceipt`, `appendReceipt`, `verifyChain`) + tests
 - [x] ✅ 2.2 RailCo shows a "Receipts" panel (lock signed → booked)
 - [x] ✅ 2.3 Cloudflare account + `wrangler login`
-- [ ] 2.4 Worker: `/.well-known/revoka.json` (public keys), `/lock/sign`, `/health`
+- [x] 2.4 Revoka ID Worker: `/.well-known/revoka.json` (public keys), `/lock/attest`, `/health`
 - [x] ✅ 2.5 Default model: `/api/llm` calls Claude with the site's key (Worker secret), so visitors without a key can chat (manifest `publisher_funded: true`). Code: `worker/src/llm-proxy.js`, `demo-sites/railco/worker.js`
-- [ ] 2.6 Worker: Freeze state in KV (`GET/POST /freeze/:sub`)
+- [x] 2.6 Revoka ID: Freeze state in KV (`GET /freeze/:jkt`, signed `POST /freeze`)
 - [x] ✅ 2.7 RailCo live at https://revoka-railco.revokaopenagent.workers.dev (one Worker: site + `/api/llm`, see `docs/deploy.md`)
 - [x] ✅ 2.8 `check_site.mjs` against the **deployed** RailCo: **Result: PASS** (all 28 checks, 21 Dec)
 
@@ -36,10 +36,10 @@ Tick a box when it is done. ✅ = already done.
 - [x] ✅ 3.2 RailCo returns a signed Bond with each booking; `cancel_booking` action (irreversible, asks first) closes it with a closure certificate
 - [x] ✅ 3.3 Demo Hotel as a second agentic site (copy RailCo's structure: hotel data, rooms, book, cancel)
 - [x] ✅ 3.4 Demo Hotel also requires a Lock and returns a Bond
-- [ ] 3.5 Link the two sites as partners (RailCo can ask Demo Hotel and the reverse, with the consent card)
-- [ ] 3.6 Revoka Check: a site fetches the agent's public keys from its official domain before trusting a Lock
-- [ ] 3.7 Revoka Freeze button: one click, both sites refuse new actions
-- [ ] 3.8 "Undo my trip" flow: list live Bonds, undo each with confirmation, show closure certificates
+- [x] 3.5 Link the two sites as partners (read-only: each asks the other what it offers, with the consent card; booking stays on each site under its own Lock)
+- [x] 3.6 Revoka Check: a site accepts a Lock only with an attestation from a trusted issuer, checked against the keys on the issuer's official domain
+- [x] 3.7 Revoka Freeze button: one click, sites refuse agent actions from that wallet (fails closed)
+- [x] 3.8 "Undo my trip": undo every open Bond on a site after one confirmation, each with a closure certificate (per site: browsers keep each site's wallet separate)
 
 ## Phase 4: Polish and extras (4 to 7 Jan)
 - [ ] 4.1 BYOK settings tested with at least 2 providers; key never logged or stored server-side
