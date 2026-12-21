@@ -20,7 +20,7 @@ Sources:
   - [ ] No third-party trademarks or copyrighted music (made-up brands only: RailCo, Demo Hotel)
 - [ ] One or more screenshots
 - [ ] If Mozilla Otari is used: Otari account email + one or two sentences on a problem met with Otari and how it could improve
-- [ ] Optional: link any reusable tool we publish (e.g. `@revoka/core`, `revoka-mcp`). Counts toward **Potential Impact**
+- [ ] Optional: link any reusable tool we publish (e.g. `revoka-core`, `revoka-mcp`). Counts toward **Potential Impact**
 - [ ] Repo is open source (licence: MIT ✓)
 
 ## B. What the site must contain (Devpost "What to Submit")

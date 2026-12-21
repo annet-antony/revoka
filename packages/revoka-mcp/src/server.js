@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// MCP server that exposes Revoka to any agent.
-// TODO (later week): npm i @modelcontextprotocol/sdk zod -w @revoka/mcp
-//
-// Planned tools:
-//   revoka_propose_intent  -> returns an intent for the USER to confirm (never auto-confirms)
-//   revoka_sign_lock       -> only after user confirmation; asks the Worker to sign
-//   revoka_list_bonds      -> show live undo promises
-//   revoka_undo            -> requires user confirmation, calls the bond's undo endpoint
-//   revoka_freeze          -> stop everything
-//   revoka_receipts        -> return the receipt chain
-console.error('revoka-mcp: TODO, not implemented yet');
+// revoka-mcp: Revoka's safety tools for any MCP client (stdio).
+//   REVOKA_ISSUER  the Revoka ID origin (default: the demo issuer)
+//   REVOKA_HOME    where the wallet key file lives (default: ~/.revoka)
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { createRevokaServer, DEFAULT_ISSUER } from "./tools.js";
+import { loadWallet } from "./wallet.js";
+
+const wallet = await loadWallet();
+const server = createRevokaServer({ wallet, issuer: process.env.REVOKA_ISSUER || DEFAULT_ISSUER });
+await server.connect(new StdioServerTransport());
+console.error(`revoka-mcp ready. Wallet ${wallet.kid}.`);

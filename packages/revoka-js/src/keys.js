@@ -1,11 +1,14 @@
 // Key helpers (Ed25519 via jose / Web Crypto).
+import { generateKeyPair, exportJWK, calculateJwkThumbprint } from "jose";
 
-/** TODO: generate an Ed25519 keypair. Hint: jose `generateKeyPair('EdDSA', { crv: 'Ed25519', extractable: true })` */
-export async function generateKeys() {
-  throw new Error('TODO: generateKeys');
+/** A new Ed25519 keypair. extractable: false keeps the private key inside Web Crypto. */
+export async function generateKeys({ extractable = false } = {}) {
+  return generateKeyPair("EdDSA", { crv: "Ed25519", extractable });
 }
 
-/** TODO: export public key as JWK with a `kid` (hint: jose `exportJWK` + `calculateJwkThumbprint`) */
-export async function publicJwk(_publicKey) {
-  throw new Error('TODO: publicJwk');
+/** The public key as a JWK with kid (its RFC 7638 thumbprint), alg and use. */
+export async function publicJwk(publicKey) {
+  const { kty, crv, x } = await exportJWK(publicKey);
+  const jwk = { kty, crv, x };
+  return { ...jwk, kid: await calculateJwkThumbprint(jwk), alg: "EdDSA", use: "sig" };
 }

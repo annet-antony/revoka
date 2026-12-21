@@ -1,10 +1,11 @@
 {
-  "name": "@revoka/core",
-  "version": "0.0.1",
+  "name": "revoka-core",
+  "version": "0.1.0",
   "type": "module",
   "main": "src/index.js",
   "exports": {
-    ".": "./src/index.js"
+    ".": "./src/index.js",
+    "./browser": "./src/browser.js"
   },
   "scripts": {
     "test": "node --test",
@@ -13,5 +14,28 @@
   "dependencies": {
     "jose": "^6.3.1"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "description": "Revoka: signed user limits (Locks), issuer checks, undo promises (Bonds), Freeze and tamper-evident receipts for AI agents acting on websites.",
+  "keywords": [
+    "ai-agents",
+    "agent-safety",
+    "prompt-injection",
+    "consent",
+    "undo",
+    "jose",
+    "ed25519"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/annet-antony/revoka.git",
+    "directory": "packages/revoka-js"
+  },
+  "homepage": "https://github.com/annet-antony/revoka#readme",
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  }
 }

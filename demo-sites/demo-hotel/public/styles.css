@@ -259,3 +259,26 @@ button.freeze, button.undo-trip { background: #b3261e; color: #fff; border: 0; b
 button.freeze.is-frozen { background: #fff; color: #b3261e; border: 2px solid #b3261e; }
 button.undo-trip { margin-top: 8px; }
 .freeze-state-on { color: #b3261e; font-weight: 600; }
+
+/* "How Revoka keeps the assistant in check" */
+.revoka-steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.revoka-steps li { border: 1px solid var(--rc-line, #d7e3ea); border-radius: 10px; padding: 12px; display: grid; gap: 4px; }
+.revoka-steps strong { font-size: 1.05rem; }
+.revoka-steps span { color: var(--rc-muted, #556); font-size: .92rem; line-height: 1.4; }
+@media (max-width: 900px) { .revoka-steps { grid-template-columns: 1fr 1fr; } }
+
+/* Phones */
+@media (max-width: 600px) {
+  .hero-band { padding: 20px 0 28px; }
+  .hero { min-height: 0; }
+  .hero-art { position: absolute; inset: 0; height: auto; }
+  .hero-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 30, 60, .78), rgba(11, 30, 60, .45)); }
+  .hero-copy { position: relative; z-index: 1; padding: 36px 24px 40px; }
+  .hero-copy h1 { font-size: 1.9rem; }
+  .hero-copy p { font-size: 1.05rem; margin-bottom: 20px; }
+  .od { grid-template-columns: 1fr; gap: 10px; }
+  .swap { margin: 0 auto; transform: rotate(90deg); }
+  .tabs { margin: 20px 0 0; }
+  .tab { font-size: 1rem; padding: 4px 16px; white-space: nowrap; }
+  .revoka-steps { grid-template-columns: 1fr; }
+}

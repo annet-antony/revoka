@@ -1,10 +1,40 @@
 {
-  "name": "@revoka/mcp",
-  "version": "0.0.1",
+  "name": "revoka-mcp",
+  "version": "0.1.0",
   "type": "module",
   "main": "src/server.js",
-  "bin": { "revoka-mcp": "src/server.js" },
-  "scripts": { "start": "node src/server.js" },
-  "dependencies": { "@revoka/core": "0.0.1" },
-  "license": "MIT"
+  "bin": {
+    "revoka-mcp": "src/server.js"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "revoka-core": "^0.1.0",
+    "zod": "^4.6.7"
+  },
+  "license": "MIT",
+  "description": "MCP server that gives any AI agent Revoka's safety tools: Locks the user must confirm, Revoka Check, Freeze, and receipt and Bond verification.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ai-agents",
+    "agent-safety",
+    "prompt-injection"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/annet-antony/revoka.git",
+    "directory": "packages/revoka-mcp"
+  },
+  "homepage": "https://github.com/annet-antony/revoka#readme",
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  }
 }

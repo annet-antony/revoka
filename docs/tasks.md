@@ -16,7 +16,7 @@ Tick a box when it is done. ✅ = already done.
 - [x] ✅ 1.3 Write `docs/spec-lock.md` (purpose, format, what a site must check)
 - [x] ✅ 1.4 `packages/revoka-js/src/lock.js`: `signLock` + `verifyLock` (signature, `aud`, `exp`, replayed `jti`)
 - [x] ✅ 1.5 Turn the 5 lock `todo` tests into real tests
-- [x] ✅ 1.6 Browser build of `@revoka/core` that RailCo's page can import
+- [x] ✅ 1.6 Browser build of `revoka-core` that RailCo's page can import
 - [x] ✅ 1.7 RailCo: "Confirm intent" step makes a Lock (route, date, max price, max passengers) before the agent can book
 - [x] ✅ 1.8 RailCo `bookTicket` refuses without a valid Lock, or when the booking is outside the Lock's limits
 - [x] ✅ 1.9 Re-run `check_site.mjs`: still PASS
@@ -43,10 +43,11 @@ Tick a box when it is done. ✅ = already done.
 
 ## Phase 4: Polish and extras (4 to 7 Jan)
 - [ ] 4.1 BYOK settings tested with at least 2 providers; key never logged or stored server-side
-- [ ] 4.2 `revoka-mcp` server (propose intent, list bonds, undo, freeze, receipts): the shared tool for "Potential Impact"
+- [x] 4.2 `revoka-mcp` server (propose intent, list bonds, undo, freeze, receipts): the shared tool for "Potential Impact"
 - [ ] 4.3 Cedar policy check in the sites (optional if time is short)
-- [ ] 4.4 Design pass on both sites (mobile layout, empty states, error messages)
-- [ ] 4.5 Fill all 5 spec docs and the threat model
+- [x] 4.4 Design pass on both sites (mobile layout, empty states, error messages)
+- [x] 4.5 Fill all 5 spec docs and the threat model
+- [ ] 4.6 Publish `revoka-core` and `revoka-mcp` on npm (Abi: `npm login`, then `npm publish` in each package)
 
 ## Phase 5: Safety tests (8 to 9 Jan)
 - [ ] 5.1 Promptfoo attacks: hidden page text, scope creep (10 tickets), replayed Lock, fake agent, tampered receipt

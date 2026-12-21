@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
-    "@revoka/core": "0.0.1"
+    "revoka-core": "^0.1.0"
   },
   "license": "MIT",
   "devDependencies": {

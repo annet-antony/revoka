@@ -38,7 +38,7 @@ Payload: the intent in [`schemas/intent.schema.json`](../schemas/intent.schema.j
 Example intent (before signing): [`schemas/examples/intent.railco.json`](../schemas/examples/intent.railco.json)
 ```json
 {
-  "jti": "01JTODO-replace-with-ulid",
+  "jti": "4f0c7a52-9c1e-4c5e-9a57-1f3e0d2b8a61",
   "iss": "agent.example",
   "sub": "user-123",
   "aud": "https://railco.example",
@@ -79,7 +79,7 @@ not retry with a different Lock it made itself.
 - **Agent sees only `lockId`:** the signed token stays in the wallet; the agent passes the id, and the
   site looks up and verifies the full Lock. The agent cannot edit a Lock it never holds.
 - **RailCo** (`agentBookTicket` in `public/js/app.js`) verifies the signature with the same
-  `verifyLock` as the tests (bundled by `npm run build:browser -w @revoka/core`), then checks route,
+  `verifyLock` as the tests (bundled by `npm run build:browser -w revoka-core`), then checks route,
   date, price and passengers with `withinLock`. A Lock is marked used only after a successful booking.
 - **Human path:** a visitor booking with the page's own button is the user, so no Lock is needed.
 
