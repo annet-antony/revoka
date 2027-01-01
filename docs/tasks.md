@@ -55,6 +55,7 @@ Tick a box when it is done. ✅ = already done.
 - [x] 4.9 RailCo and the hotel call Revoka, and refuse a booking that does not fit the visitor's shared limit
 - [x] 4.9b Limits of 15 minutes, 1 hour or 24 hours, taking back a failed purchase, and signed dates on other sites' records (`docs/spec-stamps.md`)
 - [ ] 4.10 Deploy Revoka ID, Revoka, then both sites (`docs/deploy.md`), and check with the real model
+- [x] 4.10b Revoka asks Agent Customs (another team) to inspect a site, after the visitor agrees
 - [ ] 4.11 Invite other teams, and list Revoka in agentic-web's `docs/agentic_websites.md`
 
 ## Phase 5: Safety tests (8 to 9 Jan)

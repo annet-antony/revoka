@@ -14,7 +14,7 @@
       "sample_queries": [
         "Set a limit of €40 for up to 2 purchases.",
         "My limit code is RV-7K2Q-M4XD-9TBA. May I buy something for €31?",
-        "Show the receipts for my limit and check that nobody changed them.",
+        "Is https://revoka-railco.revokaopenagent.workers.dev/ safe to use my limit on?",
         "Sign my record: sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
       ]
     }
@@ -25,11 +25,13 @@
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": [],
+  "allowed_peers": [
+    "https://montbaga.github.io"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Revoka calls no other site. Any site may call Revoka."
+    "note": "Calls Agent Customs (in allowed_peers) only after the visitor agrees, to inspect another agent site. Sends only that site's address. Any site may call Revoka."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
