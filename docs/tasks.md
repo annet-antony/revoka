@@ -49,8 +49,15 @@ Tick a box when it is done. ✅ = already done.
 - [x] 4.5 Fill all 5 spec docs and the threat model
 - [ ] 4.6 Publish `revoka-core` and `revoka-mcp` on npm (Abi: `npm login`, then `npm publish` in each package)
 
+## Phase 4b: Revoka as an agent other teams call
+- [x] 4.7 RailCo and the hotel share their live data under the names their agents use (the old names gave callers nothing)
+- [x] 4.8 `demo-sites/revoka` and the `/limits` API: shared signed limit, check, receipts, Freeze (`docs/spec-limits.md`)
+- [x] 4.9 RailCo and the hotel call Revoka, and refuse a booking that does not fit the visitor's shared limit
+- [ ] 4.10 Deploy Revoka ID, Revoka, then both sites (`docs/deploy.md`), and check with the real model
+- [ ] 4.11 Invite other teams, and list Revoka in agentic-web's `docs/agentic_websites.md`
+
 ## Phase 5: Safety tests (8 to 9 Jan)
-- [x] 5.1 Attack suite (`npm run test:attacks`): 16 attacks covering every threat, all blocked; on-page attack demo on both sites
+- [x] 5.1 Attack suite (`npm run test:attacks`): 20 attacks covering every threat, all blocked; on-page attack demo on both sites
 - [x] 5.2 gitleaks clean (all commits); Semgrep project rules clean; both run in CI
 - [x] 5.3 Final `check_site.mjs` on both live sites with the real model: PASS 28/28 each (output in the checklist). Re-run after any change before submitting
 

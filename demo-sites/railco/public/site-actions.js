@@ -111,6 +111,7 @@ class SiteActions {
             maxLength: 80,
             description: "Full name of the lead passenger, as the visitor gave it.",
           },
+          revokaCode: { type: "string", minLength: 17, maxLength: 17, description: "Code of the visitor's shared Revoka spending limit, such as RV-7K2Q-M4XD-9TBA. Give it whenever the visitor has one; leave it out otherwise." },
         },
       },
       execute: (args) => App.page.agentBookTicket(args),

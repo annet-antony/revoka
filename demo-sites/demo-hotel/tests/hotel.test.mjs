@@ -135,3 +135,17 @@ test("Undo my trip: undoes every open booking", async () => {
   const r = await page.undoTrip();
   assert.equal(r.undone, 2);
 });
+
+test("a shared Revoka limit: the booking is recorded, or refused and the Lock stays usable", async () => {
+  const asked = [];
+  let answer = { allowed: false, reason: "€238 is more than is left." };
+  const page = new HotelPage({ site: SITE, lockWallet: newWallet(), fetchJson: ID.fetchJson, spendLimit: async (p) => (asked.push(p), answer) });
+  const { lockId } = await lockFor(page);
+  const args = { lockId, ...STAY, revokaCode: "RV-7K2Q-M4XD-9TBA" };
+  const refused = await page.agentBookRoom(args);
+  assert.equal(refused.field, "revokaCode");
+  assert.equal(page.bookings.length, 0);
+  answer = { allowed: true, left: 2 };
+  assert.equal((await page.agentBookRoom(args)).ok, true);
+  assert.deepEqual(asked[1], { code: args.revokaCode, total: 238, currency: "EUR", ref: lockId });
+});

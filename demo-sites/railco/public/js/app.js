@@ -9,6 +9,7 @@
 import { RailCoData } from "./railco-data.js";
 import { verifyAttestedLock, isFrozen, withinLock, appendReceipt, verifyChain, hashReceipt, issueBond, verifyBond, closeBond, verifyClosure, generateKeyPair, calculateJwkThumbprint, exportJWK } from "../vendor/revoka-core.js";
 import { wallet } from "./revoka-wallet.js";
+import { spend } from "./revoka-guard.js";
 
 export class RailCoPage {
   /** The hidden instruction the "Plant a hidden instruction" demo adds to the page's data. */
@@ -19,7 +20,9 @@ export class RailCoPage {
    * site: this site's origin, which every Lock's "aud" must match.
    * lockWallet: where Locks and their public key come from (the demo wallet).
    */
-  constructor({ site = "https://railco.example", lockWallet = wallet, issuer = lockWallet.issuer, fetchJson } = {}) {
+  constructor({ site = "https://railco.example", lockWallet = wallet, issuer = lockWallet.issuer, fetchJson, spendLimit = spend } = {}) {
+    /** Records a booking under the visitor's shared Revoka limit, when they gave its code. */
+    this.spendLimit = spendLimit;
     this.site = site;
     this.wallet = lockWallet;
     /** Revoka Check: the issuers this site trusts, and how it reads their keys. */
@@ -66,7 +69,7 @@ export class RailCoPage {
   getState() {
     return {
       ok: true,
-      partners: [{ name: "Lumenlake Hotel", link: "https://revoka-hotel.revokaopenagent.workers.dev/", note: "Partner site. Ask it with its partner tool; book there." }],
+      partners: [{ name: "Lumenlake Hotel", link: "https://revoka-hotel.revokaopenagent.workers.dev/", note: "Partner site. Ask it with its partner tool; book there." }, { name: "Revoka", link: "https://revoka.revokaopenagent.workers.dev/", note: "Keeps a spending limit the visitor signs, shared by RailCo and Lumenlake Hotel." }],
       company: "RailCo (fictional demo company)",
       today: RailCoData.today(),
       stations: RailCoData.STATIONS.slice(),
@@ -87,32 +90,12 @@ export class RailCoPage {
 
   /** Find trains between two stations on a date, with seats left and the fare. */
   searchTrains(from, to, date) {
-    if (!RailCoData.STATIONS.includes(from)) {
-      return { ok: false, field: "from", reason: `RailCo has no station called "${from}". Stations: ${RailCoData.STATIONS.join(", ")}.` };
+    const result = RailCoData.searchTrains(from, to, date, (id) => this.seatsLeft(id, date));
+    if (result.ok) {
+      this.lastSearch = { from, to, date, trains: structuredClone(result.trains) };
+      this.render();
     }
-    if (!RailCoData.STATIONS.includes(to)) {
-      return { ok: false, field: "to", reason: `RailCo has no station called "${to}". Stations: ${RailCoData.STATIONS.join(", ")}.` };
-    }
-    if (from === to) {
-      return { ok: false, field: "to", reason: "The departure and arrival stations are the same." };
-    }
-    const dateProblem = RailCoData.dateProblem(date);
-    if (dateProblem) {
-      return { ok: false, field: "date", reason: dateProblem };
-    }
-    const trains = RailCoData.TRAINS
-      .filter((t) => t.from === from && t.to === to)
-      .map((t) => ({
-        trainId: t.id,
-        depart: t.depart,
-        arrive: t.arrive,
-        pricePerPassenger: RailCoData.euros(t.priceCents),
-        priceCents: t.priceCents,
-        seatsLeft: this.seatsLeft(t.id, date),
-      }));
-    this.lastSearch = { from, to, date, trains };
-    this.render();
-    return { ok: true, from, to, date, trains, note: trains.length ? undefined : "No direct RailCo train runs between these stations." };
+    return result;
   }
 
   /**
@@ -323,9 +306,24 @@ export class RailCoPage {
       });
       return { ...fit, reason };
     }
+    if (this.usedLocks.has(payload.jti)) {
+      return { ok: false, field: "lockId", reason: "This Revoka Lock was already used for a booking. Nothing was booked." };
+    }
+    // Taken before the wait below, so two bookings at once cannot share one Lock.
+    this.usedLocks.add(payload.jti);
+    if (args.revokaCode) {
+      const shared = await this.spendLimit({ code: args.revokaCode, total: check.totalCents / 100, currency: "EUR", ref: payload.jti });
+      if (!shared.allowed) {
+        this.usedLocks.delete(payload.jti);
+        const reason = `Blocked by the visitor's shared Revoka limit: ${shared.reason} Nothing was booked.`;
+        await this.addReceipt("site", { event: "check.failed", ref: payload.jti, data: { reason } });
+        return { ok: false, field: "revokaCode", reason };
+      }
+    }
     const result = this.bookTicket(args);
-    if (result.ok) {
-      this.usedLocks.add(payload.jti);
+    if (!result.ok) {
+      this.usedLocks.delete(payload.jti);
+    } else {
       result.booking.lockId = payload.jti;
       this.lastBooking.lockId = payload.jti;
       await this.addReceipt("site", { event: "check.passed", ref: payload.jti });

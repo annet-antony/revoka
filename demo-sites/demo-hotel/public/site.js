@@ -246,6 +246,7 @@ export class AssistantMount {
         "Guests": check.guests,
         "Main guest": check.name,
         "Total": `${check.total}, paid at the hotel`,
+        ...(args.revokaCode ? { "Shared Revoka limit": args.revokaCode } : {}),
         "Revoka Lock": `✓ within your limits (up to ${check.lock.limits.maxQuantity} night(s), €${check.lock.limits.maxPrice.toFixed(2)})`,
       };
     }

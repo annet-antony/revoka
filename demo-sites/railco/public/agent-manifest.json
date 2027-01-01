@@ -25,12 +25,13 @@
     "byok_router": "https://api.otari.ai/api/v1"
   },
   "allowed_peers": [
-    "https://revoka-hotel.revokaopenagent.workers.dev"
+    "https://revoka-hotel.revokaopenagent.workers.dev",
+    "https://revoka.revokaopenagent.workers.dev"
   ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Calls Lumenlake Hotel (in allowed_peers) only after the visitor agrees, to read what it offers. Each site books only on its own pages, under its own Revoka Lock."
+    "note": "Calls Revoka for a shared spending limit and Lumenlake Hotel (in allowed_peers) only after the visitor agrees, to read what it offers. Each site books only on its own pages, under its own Revoka Lock."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",

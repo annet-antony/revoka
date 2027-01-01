@@ -74,6 +74,45 @@ export class HotelData {
     return null;
   }
 
+  /** Check a check-in date and a number of nights. Returns null when fine, else the refusal. */
+  static stayProblem(checkIn, nights) {
+    const dateProblem = HotelData.dateProblem(checkIn);
+    if (dateProblem) {
+      return { ok: false, field: "checkIn", reason: dateProblem };
+    }
+    if (!Number.isInteger(nights) || nights < 1 || nights > HotelData.MAX_NIGHTS) {
+      return { ok: false, field: "nights", reason: `Give the number of nights, 1 to ${HotelData.MAX_NIGHTS}.` };
+    }
+    return null;
+  }
+
+  /**
+   * Free rooms for a stay, with the total for the whole stay. roomsLeft(roomId) gives the
+   * free rooms: the page subtracts this tab's bookings, and other sites get a fresh hotel.
+   */
+  static searchRooms(checkIn, nights, guests = 1, roomsLeft = (id) => HotelData.findRoom(id).count) {
+    const problem = HotelData.stayProblem(checkIn, nights);
+    if (problem) {
+      return problem;
+    }
+    if (!Number.isInteger(guests) || guests < 1 || guests > 4) {
+      return { ok: false, field: "guests", reason: "Give the number of guests, 1 to 4." };
+    }
+    const rooms = HotelData.ROOMS
+      .filter((r) => r.guests >= guests)
+      .map((r) => ({
+        roomId: r.id,
+        name: r.name,
+        view: r.view,
+        guests: r.guests,
+        pricePerNight: HotelData.euros(r.priceCents),
+        total: HotelData.euros(r.priceCents * nights),
+        totalCents: r.priceCents * nights,
+        roomsLeft: roomsLeft(r.id),
+      }));
+    return { ok: true, checkIn, nights, checkOut: HotelData.addDays(checkIn, nights), guests, rooms };
+  }
+
   /** Format euro cents for people, such as "€89.00". */
   static euros(cents) {
     return `€${(cents / 100).toFixed(2)}`;

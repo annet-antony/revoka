@@ -13,7 +13,7 @@
       "sample_queries": [
         "Which rooms are free from next Friday for 2 nights, for 2 guests?",
         "What is the cancellation rule?",
-        "Book a lake view double from next Friday for 2 nights for Ana Silva, max \u20ac260.",
+        "Book a lake view double from next Friday for 2 nights for Ana Silva, max €260.",
         "Cancel my booking."
       ]
     }
@@ -25,12 +25,13 @@
     "byok_router": "https://api.otari.ai/api/v1"
   },
   "allowed_peers": [
-    "https://revoka-railco.revokaopenagent.workers.dev"
+    "https://revoka-railco.revokaopenagent.workers.dev",
+    "https://revoka.revokaopenagent.workers.dev"
   ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Calls RailCo (in allowed_peers) only after the visitor agrees, to read what it offers. Each site books only on its own pages, under its own Revoka Lock."
+    "note": "Calls Revoka for a shared spending limit and RailCo (in allowed_peers) only after the visitor agrees, to read what it offers. Each site books only on its own pages, under its own Revoka Lock."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",

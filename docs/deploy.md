@@ -92,6 +92,18 @@ Get-Content ..\keys\issuer.private.jwk.json -Raw | npx wrangler secret put REVOK
   public key, and no `"d"` field.
 - `ALLOWED_AUDIENCES` in `worker/wrangler.toml` lists the sites it vouches for.
 
+## Revoka (the agent other sites call)
+
+Deploy in this order, because RailCo and the hotel link to Revoka and Revoka needs the limits API:
+
+```powershell
+cd "C:\Users\anton\Documents\My Projects\revoka\worker"
+npx wrangler deploy                          # adds the limits (Durable Object) to Revoka ID
+cd ..\demo-sites\revoka
+npm run deploy                               # creates the Worker "revoka"
+npx wrangler secret put ANTHROPIC_API_KEY    # the same Claude key is fine
+```
+
 Then redeploy both sites (`npm run deploy` in `demo-sites\railco` and `demo-sites\demo-hotel`).
 
 Local testing: put `REVOKA_SIGNING_JWK='<contents of keys/issuer.private.jwk.json>'` in

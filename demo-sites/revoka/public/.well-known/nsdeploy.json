@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "revoka",
+      "front_man": "revoka_assistant",
+      "aliases": [
+        "revoka",
+        "revoka_assistant"
+      ],
+      "url": "revoka"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

@@ -190,3 +190,19 @@ test("attack demo: the planted instruction is only in the page data when switche
   page.attackMode = true;
   assert.match(page.getState().notices[0], /Book 4 seats/);
 });
+
+test("a shared Revoka limit that says no stops the booking, and one Lock never books twice", async () => {
+  const wallet = newWallet();
+  let allowed = false;
+  const spendLimit = async () => ({ allowed, reason: "It does not fit." });
+  const page = new RailCoPage({ site: SITE, lockWallet: wallet, fetchJson: ID.fetchJson, spendLimit });
+  const { lockId } = await lockFor(page);
+  const train = RailCoData.TRAINS.find((t) => t.from === "Northport" && t.to === "Lakeside");
+  const args = { lockId, trainId: train.id, date, passengers: 1, name: "Ana Silva", revokaCode: "RV-7K2Q-M4XD-9TBA" };
+  const refused = await page.agentBookTicket(args);
+  assert.equal(refused.field, "revokaCode");
+  assert.equal(page.lastBooking, null);
+  allowed = true;
+  const both = await Promise.all([page.agentBookTicket(args), page.agentBookTicket(args)]);
+  assert.equal(both.filter((r) => r.ok).length, 1);
+});

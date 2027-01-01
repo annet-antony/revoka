@@ -4,14 +4,19 @@
 //   POST /lock/attest              { lock } -> { attestation }  vouch for a user-signed Lock
 //   GET  /freeze/:jkt              { frozen } for a wallet key (sites ask before acting)
 //   POST /freeze                   { token } signed by the wallet key itself
+//   /limits...                     spending limits any site can check, see ./limits.js
 //   GET  /health
 //
 // The issuer never sees the user's private key and never signs a Lock itself: it only
 // vouches that a Lock was signed by a wallet that is not frozen, for a site it serves.
 // Specs: docs/spec-check.md, docs/spec-freeze.md
-import { importJWK, decodeProtectedHeader, calculateJwkThumbprint } from "jose";
+import { decodeProtectedHeader, calculateJwkThumbprint } from "jose";
 import { attestLock, ISSUER_VERSION, WELL_KNOWN } from "../../packages/revoka-js/src/check.js";
 import { verifyFreeze } from "../../packages/revoka-js/src/freeze.js";
+import { askLedger, handleLimits } from "./limits.js";
+import { signingKey } from "./signing-key.js";
+
+export { LimitLedger } from "./limits.js";
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -25,18 +30,6 @@ const MAX_BODY = 20000;
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 const fail = (status, error) => reply({ ok: false, error }, status);
 
-/** Parse the signing key once per isolate. */
-let keyCache = null;
-async function signingKey(env) {
-  if (!env.REVOKA_SIGNING_JWK) throw new Error("not-configured");
-  if (keyCache?.raw === env.REVOKA_SIGNING_JWK) return keyCache;
-  const jwk = JSON.parse(env.REVOKA_SIGNING_JWK);
-  if (!jwk.d || !jwk.kid) throw new Error("not-configured");
-  const { d, ...pub } = jwk;
-  keyCache = { raw: env.REVOKA_SIGNING_JWK, kid: jwk.kid, publicJwk: pub, privateKey: await importJWK({ ...jwk, alg: "EdDSA" }, "EdDSA") };
-  return keyCache;
-}
-
 function audiences(env) {
   return String(env.ALLOWED_AUDIENCES || "").split(",").map((s) => s.trim()).filter(Boolean);
 }
@@ -47,7 +40,12 @@ async function readJson(request) {
   return JSON.parse(text);
 }
 
+/** A wallet's Freeze state. The ledger has every change since it was added, KV the older ones. */
 async function frozenState(env, jkt) {
+  if (env.LIMITS) {
+    const { body } = await askLedger(env, `freeze:${jkt}`, "freezeGet", {}, 0);
+    if (body.t) return body;
+  }
   const raw = await env.REVOKA_STATE.get(`freeze:${jkt}`);
   return raw ? JSON.parse(raw) : { frozen: false, t: 0 };
 }
@@ -99,6 +97,25 @@ export async function handleIssuer(request, env, { now = () => Date.now() } = {}
     }
   }
 
+  if (url.pathname === "/limits" || url.pathname.startsWith("/limits/")) {
+    if (!env.LIMITS) return fail(503, "Revoka limits are not set up on this issuer.");
+    if (env.ATTEST_LIMIT && request.method === "POST") {
+      const { success } = await env.ATTEST_LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") || "anon" });
+      if (!success) return fail(429, "Too many requests. Wait a minute.");
+    }
+    try {
+      const { status, body } = await handleLimits(request, url.pathname, env, {
+        issuer: origin,
+        now: now(),
+        frozenState: (jkt) => frozenState(env, jkt),
+        readJson: () => readJson(request),
+      });
+      return reply(body, status);
+    } catch {
+      return fail(400, "Send valid JSON.");
+    }
+  }
+
   const freezeMatch = url.pathname.match(/^\/freeze\/([A-Za-z0-9_-]{20,64})$/);
   if (freezeMatch && request.method === "GET") {
     const state = await frozenState(env, freezeMatch[1]);
@@ -117,6 +134,10 @@ export async function handleIssuer(request, env, { now = () => Date.now() } = {}
       const current = await frozenState(env, jkt);
       // Refuse an older request, so a captured "unfreeze" cannot be replayed later.
       if (t <= (current.t || 0)) return fail(409, "A newer freeze request was already recorded.");
+      if (env.LIMITS) {
+        const saved = await askLedger(env, `freeze:${jkt}`, "freezeSet", { frozen, t }, now());
+        if (saved.status !== 200) return fail(saved.status, saved.body.error);
+      }
       await env.REVOKA_STATE.put(`freeze:${jkt}`, JSON.stringify({ frozen, t }));
       return reply({ ok: true, jkt, frozen });
     } catch (error) {

@@ -9,6 +9,10 @@ import { RailCoData } from "../../demo-sites/railco/public/js/railco-data.js";
 import { RevokaWallet } from "../../demo-sites/railco/public/js/revoka-wallet.js";
 import { HotelPage } from "../../demo-sites/demo-hotel/public/js/app.js";
 import { HotelData } from "../../demo-sites/demo-hotel/public/js/hotel-data.js";
+import { LimitsClient } from "../../demo-sites/revoka/public/js/limits-client.js";
+import { spend } from "../../demo-sites/revoka/public/revoka-guard.js";
+import { registerActions as shareRevoka } from "../../demo-sites/revoka/public/bridge/bridge-actions.js";
+import { handleIssuer } from "../../worker/src/issuer.js";
 import { makeIssuer } from "../../worker/test/fake-issuer.mjs";
 import { verifyBond, verifyChain, signFreeze } from "../../packages/revoka-js/src/index.js";
 import { createRevokaServer } from "../../packages/revoka-mcp/src/tools.js";
@@ -29,6 +33,11 @@ const railco = (w = wallet()) => new RailCoPage({ site: RAILCO, lockWallet: w, f
 const hotel = (w = wallet()) => new HotelPage({ site: HOTEL, lockWallet: w, fetchJson: ID.fetchJson });
 const trainLock = (page) => page.requestBookingLock({ from: "Northport", to: "Lakeside", date, maxPassengers: 1, maxPriceEuros: 40 });
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+
+/** A 40 EUR, 2 purchase shared limit, and the guard that both sites use, pointed at the test issuer. */
+const limitsClient = () => new LimitsClient({ wallet: wallet() });
+const sharedLimit = (client = limitsClient()) => client.setLimit({ maxTotal: 40, currency: "EUR", maxPurchases: 2 }, RAILCO);
+const spendLimit = (purchase) => spend({ ...purchase, service: ID.issuer, send: (url, init) => handleIssuer(new Request(url, init), ID.env) });
 
 /** Each attack returns { blocked, how }. "blocked" must be true. */
 const attacks = [
@@ -162,6 +171,36 @@ const attacks = [
     chain.splice(1, 1);
     const r = await page.verifyReceipts(chain);
     return { blocked: !r.ok, how: r.reason };
+  }],
+  ["T15", "Two sites spend the same shared limit at the same moment", async () => {
+    const { code } = await sharedLimit();
+    const both = await Promise.all(["train", "room"].map((ref) => spendLimit({ code, total: 30, currency: "EUR", ref })));
+    return { blocked: both.filter((r) => r.allowed).length === 1, how: both.find((r) => !r.allowed)?.reason };
+  }],
+  ["T16", "Send a used limit's Lock again to refill it", async () => {
+    let sent;
+    const client = limitsClient();
+    client.http = { ...ID.http, post: (url, data) => (sent ??= data, ID.http.post(url, data)) };
+    const { code } = await sharedLimit(client);
+    await spendLimit({ code, total: 30, currency: "EUR", ref: "a" });
+    const again = (await ID.http.post(`${ID.issuer}/limits`, sent)).body;
+    const r = await spendLimit({ code: again.code || code, total: 30, currency: "EUR", ref: "b" });
+    return { blocked: !r.allowed, how: r.reason };
+  }],
+  ["T17", "A tricked agent books over the shared limit without asking Revoka", async () => {
+    const { code } = await sharedLimit();
+    await spendLimit({ code, total: 30, currency: "EUR", ref: "earlier" });
+    const page = new RailCoPage({ site: RAILCO, lockWallet: wallet(), fetchJson: ID.fetchJson, spendLimit });
+    const lock = await trainLock(page);
+    const train = RailCoData.TRAINS.find((t) => t.from === "Northport" && t.to === "Lakeside");
+    const r = await page.agentBookTicket({ lockId: lock.lockId, trainId: train.id, date, passengers: 1, name: NAME, revokaCode: code });
+    return { blocked: !r.ok && page.bookings.length === 0, how: r.reason };
+  }],
+  ["T18", "Another site asks for a limit without the visitor signing it", async () => {
+    const shared = new Map();
+    shareRevoka({ register: (a) => shared.set(a.name, a) }, limitsClient());
+    const a = shared.get("set_limit");
+    return { blocked: a.effect === "irreversible" && a.confirmsInWindow === true, how: "The runtime opens set_limit only in Revoka's own window, where the visitor signs or declines." };
   }],
 ];
 

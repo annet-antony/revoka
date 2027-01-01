@@ -69,6 +69,37 @@ export class RailCoData {
     return null;
   }
 
+  /**
+   * Trains between two stations on one date. seatsLeft(trainId) gives the free seats: the
+   * page subtracts this tab's bookings, and other sites get a fresh timetable.
+   */
+  static searchTrains(from, to, date, seatsLeft = (id) => RailCoData.findTrain(id).seats) {
+    if (!RailCoData.STATIONS.includes(from)) {
+      return { ok: false, field: "from", reason: `RailCo has no station called "${from}". Stations: ${RailCoData.STATIONS.join(", ")}.` };
+    }
+    if (!RailCoData.STATIONS.includes(to)) {
+      return { ok: false, field: "to", reason: `RailCo has no station called "${to}". Stations: ${RailCoData.STATIONS.join(", ")}.` };
+    }
+    if (from === to) {
+      return { ok: false, field: "to", reason: "The departure and arrival stations are the same." };
+    }
+    const dateProblem = RailCoData.dateProblem(date);
+    if (dateProblem) {
+      return { ok: false, field: "date", reason: dateProblem };
+    }
+    const trains = RailCoData.TRAINS
+      .filter((t) => t.from === from && t.to === to)
+      .map((t) => ({
+        trainId: t.id,
+        depart: t.depart,
+        arrive: t.arrive,
+        pricePerPassenger: RailCoData.euros(t.priceCents),
+        priceCents: t.priceCents,
+        seatsLeft: seatsLeft(t.id),
+      }));
+    return { ok: true, from, to, date, trains, note: trains.length ? undefined : "No direct RailCo train runs between these stations." };
+  }
+
   /** Format euro cents for people, such as "€32.00". */
   static euros(cents) {
     return `€${(cents / 100).toFixed(2)}`;

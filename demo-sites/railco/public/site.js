@@ -248,6 +248,7 @@ export class AssistantMount {
         "Passengers": check.passengers,
         "Lead passenger": check.name,
         "Total": check.total,
+        ...(args.revokaCode ? { "Shared Revoka limit": args.revokaCode } : {}),
         "Revoka Lock": `✓ within your limits (up to ${check.lock.limits.maxQuantity}, €${check.lock.limits.maxPrice.toFixed(2)})`,
       };
     }

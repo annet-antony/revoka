@@ -14,7 +14,7 @@
     "aud": { "type": "string", "description": "Receiving site origin, e.g. https://railco.example" },
     "iat": { "type": "integer" },
     "exp": { "type": "integer" },
-    "action": { "type": "string", "enum": ["book", "cancel", "modify"] },
+    "action": { "type": "string", "enum": ["book", "cancel", "modify", "spend"] },
     "item": {
       "type": "object",
       "$comment": "TODO: per-site details (route/date for RailCo, room/nights for Demo Hotel)"

@@ -1,0 +1,81 @@
+{
+  "brand": "Revoka",
+  "networks": [
+    {
+      "name": "revoka",
+      "front_man": "revoka_assistant",
+      "hocon": "./revoka.network.json",
+      "description": "Spending limits that visitors sign and any agent can check: set a limit, check a purchase against it before buying, and read its tamper-evident receipts.",
+      "tags": [
+        "agentified-website",
+        "agent-safety",
+        "callable"
+      ],
+      "sample_queries": [
+        "Set a limit of €40 for up to 2 purchases.",
+        "My limit code is RV-7K2Q-M4XD-9TBA. May I buy something for €31?",
+        "Show the receipts for my limit and check that nobody changed them.",
+        "What works if my site has never heard of Revoka?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "/api/llm",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Revoka calls no other site. Any site may call Revoka."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "revoka",
+    "front_man": "revoka_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#14532d"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "revoka",
+        "front_man": "revoka_assistant",
+        "aliases": [
+          "revoka",
+          "revoka_assistant"
+        ],
+        "url": "revoka"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_revoka_facts",
+      "set_limit",
+      "check_purchase",
+      "get_receipts"
+    ]
+  }
+}

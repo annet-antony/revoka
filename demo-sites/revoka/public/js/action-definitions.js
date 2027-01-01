@@ -1,0 +1,43 @@
+// The names, descriptions and inputs of Revoka's actions. The page (site-actions.js) and
+// the bridge for other sites (bridge/bridge-actions.js) register the same ones, because a
+// caller's runtime matches them by name.
+import { LimitsClient } from "./limits-client.js";
+
+const code = { type: "string", minLength: 17, maxLength: 17, description: "The limit's code, such as RV-7K2Q-M4XD-9TBA, exactly as given." };
+const currency = { type: "string", minLength: 3, maxLength: 3, description: "3-letter currency code in capitals, such as EUR." };
+const object = (properties, required = Object.keys(properties)) => ({ type: "object", additionalProperties: false, required, properties });
+
+export const ACTIONS = {
+  facts: {
+    name: "get_revoka_facts",
+    description: "Read what Revoka does, how another site adds it, what works for any site and what needs the site's own code (enforcement, Freeze, undo), with links. Changes nothing.",
+    effect: "read",
+    inputSchema: object({}),
+  },
+  setLimit: {
+    name: "set_limit",
+    description: "Ask the visitor to sign a spending limit, only when they asked for one. They see it on Revoka's own screen and sign or decline there. Returns the limit's code, which any site can check, or ok false with a reason. Never guess the total.",
+    effect: "irreversible",
+    inputSchema: object({
+      maxTotal: { type: "number", minimum: 0.01, maximum: LimitsClient.MAX_TOTAL, description: "Most that may be spent in total." },
+      currency,
+      maxPurchases: { type: "integer", minimum: 1, maximum: LimitsClient.MAX_PURCHASES, description: "Most purchases. 1 when not given." },
+    }),
+  },
+  check: {
+    name: "check_purchase",
+    description: "Check one purchase against a signed limit before buying. Returns verdict ALLOW or BLOCK, the reasons and what is left. Spends nothing. The check is written in the limit's receipts.",
+    effect: "read",
+    inputSchema: object({
+      code,
+      total: { type: "number", minimum: 0, description: "The purchase's full price, with fees." },
+      currency,
+    }),
+  },
+  receipts: {
+    name: "get_receipts",
+    description: "Read what happened under a limit: when it was signed, each check and each recorded purchase, and whether the signed log is intact. Changes nothing.",
+    effect: "read",
+    inputSchema: object({ code }),
+  },
+};

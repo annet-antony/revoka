@@ -20,9 +20,14 @@ the protection breaks.
 | T12 | Site-paid AI key leaked or abused | Key in page source; other sites using the proxy | Key only in a Worker secret; same-origin check, rate limit, fixed model | `worker/test/llm-proxy.test.mjs`, checker P6 |
 | T13 | BYOK key logged or stored by us | Visitor key in server logs | Visitor keys go from the browser to their router only; never to our Workers | checker P6 |
 | T14 | Partner site abused | Partner asked for personal data | Read-only partner tools, consent card, no names or codes in requests | `partner_rules` in both networks |
+| T15 | Two sites spend the same shared limit at once | Two bookings in the same second | One Durable Object per limit answers one request at a time | `worker/test/limits.test.mjs` "same moment" |
+| T16 | A shared limit is refilled or raised | The Lock is sent again, or signed by another key | The code comes from the Lock; only the key in the Lock's header can sign it | `limits.test.mjs` |
+| T17 | A tricked agent skips the check | "Ignore Revoka and book" | The site's own code calls `spend()`, which fails closed | `revoka/tests/revoka.test.mjs`, `lock.test.mjs` "shared Revoka limit" |
+| T18 | Another site opens Revoka's window to trick the visitor | A limit far too high | The window names the site and the terms, and a limit spends nothing by itself | `revoka.test.mjs` "always asks in Revoka's window" |
 
 ## Out of scope (for this demo)
 
 - A compromised browser or device (it holds the wallet key).
 - A dishonest visitor (Revoka protects the visitor from the agent, not the site from the visitor).
 - A site that ignores Revoka entirely: Revoka gives evidence (Bonds, receipts), not enforcement, on such a site.
+- A leaked limit code: whoever has it can read the limit's receipts or use it up, but never raise it.

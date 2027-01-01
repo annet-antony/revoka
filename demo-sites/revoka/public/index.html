@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revoka: spending limits AI agents can't raise</title>
+  <meta name="description" content="A safety service any agent can call before it buys: a limit the visitor signs, a check, a Freeze button and tamper-evident receipts.">
+  <link rel="icon" href="img/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="agent-manifest" href="agent-manifest.json">
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header class="top wrap">
+    <a class="brand" href="./">Revoka</a>
+    <nav aria-label="Main">
+      <a href="#try">Try it</a>
+      <a href="#add">Add it to your agent</a>
+      <a href="#assistant">Ask Revoka</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>A spending limit your agent can't raise</h1>
+      <p>You sign the limit. Any site's agent can check it before buying, and every check leaves a signed receipt.</p>
+    </section>
+
+    <section id="try" class="try" aria-label="Try it">
+      <form id="limit-form" class="card">
+        <h2>1. Sign a limit</h2>
+        <div class="fields">
+          <label>Most in total <input name="total" type="number" min="0.01" max="10000" step="0.01" value="20" required></label>
+          <label>Currency <select name="currency"><option>EUR</option><option>USD</option><option>GBP</option></select></label>
+          <label>Purchases <input name="purchases" type="number" min="1" max="20" value="1" required></label>
+        </div>
+        <button>Sign the limit</button>
+        <p id="limit-error" class="error" role="alert"></p>
+        <div id="limit-result" class="result" aria-live="polite" hidden>
+          <output id="limit-code" class="code"></output>
+          <p id="limit-terms"></p>
+        </div>
+      </form>
+
+      <form id="check-form" class="card">
+        <h2>2. Check a purchase</h2>
+        <div class="fields">
+          <label class="wide">Limit code <input name="code" placeholder="RV-7K2Q-M4XD-9TBA" autocomplete="off" required></label>
+          <label>Price <input name="total" type="number" min="0" step="0.01" value="31" required></label>
+          <label>Currency <select name="currency"><option>EUR</option><option>USD</option><option>GBP</option></select></label>
+        </div>
+        <button>Check it</button>
+        <p id="check-error" class="error" role="alert"></p>
+        <div id="verdict" class="verdict" aria-live="polite" hidden>
+          <strong id="verdict-word"></strong>
+          <p id="verdict-why"></p>
+        </div>
+      </form>
+    </section>
+
+    <section id="log" class="card" aria-labelledby="log-heading" hidden>
+      <h2 id="log-heading">Receipts</h2>
+      <p id="log-state"></p>
+      <ol id="log-list" class="log"></ol>
+    </section>
+
+    <section class="card freeze" aria-labelledby="freeze-heading">
+      <div>
+        <h2 id="freeze-heading">Freeze</h2>
+        <p>Stops every limit you signed in this browser, on every site that asks Revoka.</p>
+        <p id="freeze-state" class="quiet-text" aria-live="polite"></p>
+        <p id="freeze-note" class="error" role="alert"></p>
+      </div>
+      <button id="freeze" type="button" class="danger" disabled>Freeze my wallet</button>
+    </section>
+
+    <section id="add" aria-labelledby="add-heading">
+      <h2 id="add-heading">Add Revoka to your agent</h2>
+      <p>Your agent calls this network. It sends amounts and a code, never personal details.</p>
+      <p class="code" id="network-url"></p>
+      <div class="snippet"><pre id="agent-code" tabindex="0"></pre><button type="button" class="quiet" data-copy="agent-code">Copy</button></div>
+      <h3>Make it binding</h3>
+      <p>A tricked agent can ignore its instructions. Put this in the code that makes the purchase, and it can't get past the limit.</p>
+      <div class="snippet"><pre id="guard-code" tabindex="0"></pre><button type="button" class="quiet" data-copy="guard-code">Copy</button></div>
+
+      <h3>What your site needs</h3>
+      <div class="table"><table>
+        <thead><tr><th scope="col">Protection</th><th scope="col">What it takes</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Signed limit</th><td>Nothing more. The visitor signs it in Revoka's window, and it can cover several sites.</td></tr>
+          <tr><th scope="row">Receipts</th><td>Nothing more. They cover what Revoka was asked, not what happened on your site.</td></tr>
+          <tr><th scope="row">Freeze</th><td>Your agent or your code must ask Revoka before each purchase.</td></tr>
+          <tr><th scope="row">Undo</th><td>The seller must offer it, by signing a refund promise with the <code>revoka-core</code> library.</td></tr>
+        </tbody>
+      </table></div>
+      <p>Two made-up shops use all four: <a href="https://revoka-railco.revokaopenagent.workers.dev/">RailCo</a> and <a href="https://revoka-hotel.revokaopenagent.workers.dev/">Lumenlake Hotel</a>.</p>
+    </section>
+
+    <section id="assistant" class="assistant card" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask Revoka</h2>
+      <p class="assistant-note">This is the agent other sites call. Your messages go to the AI provider chosen in the settings below.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, it could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap quiet-text">A demo for the Open Agentic Web Challenge. Not audited, and no real money moves.</footer>
+</body>
+</html>

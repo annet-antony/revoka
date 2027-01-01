@@ -11,6 +11,15 @@ ALLOWED_AUDIENCES = "https://revoka-railco.revokaopenagent.workers.dev,https://r
 [[kv_namespaces]]
 binding = "REVOKA_STATE"
 
+# Spending limits (src/limits.js): one Durable Object per limit, so no money is spent twice.
+[[durable_objects.bindings]]
+name = "LIMITS"
+class_name = "LimitLedger"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LimitLedger"]
+
 [[ratelimits]]
 name = "ATTEST_LIMIT"
 namespace_id = "1002"

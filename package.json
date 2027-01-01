@@ -21,6 +21,8 @@
     "dev:worker": "npm run dev -w worker",
     "dev:railco": "npm run dev -w @revoka/demo-railco",
     "check:railco": "npm run check -w @revoka/demo-railco",
+    "dev:revoka": "npm run dev -w @revoka/site",
+    "check:revoka": "npm run check -w @revoka/site",
     "dev:hotel": "npm run dev -w @revoka/demo-hotel",
     "check:hotel": "npm run check -w @revoka/demo-hotel"
   },
