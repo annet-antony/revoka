@@ -1,65 +1,102 @@
 # Revoka
 
-**AgentPass Shield + Undo Bonds for web agents.**
-Built for the Open Web Agents challenge (deadline: 11 Jan 2027, 17:00 Rome).
+**A spending limit your AI agent can't raise.**
 
-When an AI agent acts on a website for you, Revoka makes sure that:
+Revoka is an agentic website that other sites' agents can call before they buy. You sign a
+limit in Revoka's own window, any site can check a purchase against it, and one Freeze button
+blocks every limit you signed there. Built for the
+[Open Agentic Web Challenge](https://cognizant-agenticweb.devpost.com/).
 
-1. the site can prove *what you agreed to* (**Revoka Lock**),
-2. the site can prove *the agent is who it says it is* (**Revoka Check**),
-3. every action comes with a signed promise it can be undone (**Revoka Bonds**),
-4. you can stop everything instantly (**Revoka Freeze**),
-5. there is a tamper-evident record of what happened (**Revoka Receipts**).
+| Live site | What it is |
+|---|---|
+| [Revoka](https://revoka.revokaopenagent.workers.dev/) | The agent and page that other sites call |
+| [RailCo](https://revoka-railco.revokaopenagent.workers.dev/) | A made-up train company that uses Revoka |
+| [Lumenlake Hotel](https://revoka-hotel.revokaopenagent.workers.dev/) | A made-up hotel that uses Revoka |
 
-> All brands in demos are made up (RailCo, Demo Hotel). Every booking and every
-> undo requires explicit user confirmation.
+This is a demo. It has not been audited, and no real money moves.
 
-## Features
+## What it does
 
 | Feature | What it does | Spec |
 |---|---|---|
-| Revoka Lock | User-signed Intent Lock (Ed25519 JWS) that receiving sites verify before acting | [docs/spec-lock.md](docs/spec-lock.md) |
-| Revoka Check | Site calls back to the agent's official domain / NANDA record to verify identity | [docs/spec-check.md](docs/spec-check.md) |
-| Revoka Bonds | Per-site signed undo promise; closure certificate when the bond is settled | [docs/spec-bonds.md](docs/spec-bonds.md) |
-| Revoka Freeze | One switch that revokes every live Lock and Bond | [docs/spec-freeze.md](docs/spec-freeze.md) |
-| Revoka Receipts | Hash-chained, signed log of every step | [docs/spec-receipts.md](docs/spec-receipts.md) |
-| Revoka Stamps | A signed date on any site's record, from its fingerprint alone | [docs/spec-stamps.md](docs/spec-stamps.md) |
-| Shared limits | One signed limit that any site's agent can check by calling Revoka | [docs/spec-limits.md](docs/spec-limits.md) |
+| Shared limit | One limit you sign, for 15 minutes, 1 hour or 24 hours, that any site can check | [spec-limits](docs/spec-limits.md) |
+| Freeze | One switch that blocks every limit signed with that wallet | [spec-freeze](docs/spec-freeze.md) |
+| Receipts | A signed log that shows where an entry was edited or removed | [spec-receipts](docs/spec-receipts.md) |
+| Signed record | A signed date on any site's record, from its SHA-256 fingerprint alone | [spec-stamps](docs/spec-stamps.md) |
+| Lock | Your signed limits for one booking on one site | [spec-lock](docs/spec-lock.md) |
+| Check | How a site decides whether to trust the key that signed a Lock | [spec-check](docs/spec-check.md) |
+| Bond | The seller's signed promise that a booking can be undone, and on what terms | [spec-bonds](docs/spec-bonds.md) |
+
+## Add Revoka to your site
+
+Let your agent call Revoka:
+
+```text
+// agent-manifest.json
+"allowed_peers": ["https://revoka.revokaopenagent.workers.dev"]
+
+// your network file
+"link_labels": { "https://revoka.revokaopenagent.workers.dev/revoka": "Revoka" }
+"tools": ["https://revoka.revokaopenagent.workers.dev/revoka"]
+
+// your agent's instructions
+- When the visitor sets a budget, ask revoka: "Set a limit: USD 40, 2 purchases, 24 hours".
+- Before buying, ask revoka: "Check <code>: USD 31". If it says BLOCK, do not buy.
+```
+
+A tricked agent can ignore its instructions, so also put the check in the code that makes the
+purchase. If Revoka can't be reached, the purchase is refused.
+
+```js
+import { spend } from "https://revoka.revokaopenagent.workers.dev/revoka-guard.js";
+
+const answer = await spend({ code, total: 31, currency: "USD", ref: "order-1001" });
+if (!answer.allowed) return { ok: false, reason: answer.reason };
+// ...make the purchase. If it fails: await answer.release();
+```
+
+## What it does not do
+
+- A limit or Freeze binds only if the site's own purchase code calls `spend()`.
+- Undo works only where the seller offers it.
+- A signed record proves when the record existed, not that it is true.
+- In the demo shops, the checks run in the page. A real shop should run them on its server.
+
+The [threat model](docs/threat-model.md) lists each threat, what stops it and its test.
+
+## Run the tests
+
+Needs Node 22 or newer.
+
+```bash
+npm install
+npm test                  # unit tests
+npm run test:attacks      # the attack suite
+npm run validate:schemas  # checks schemas/examples against schemas/
+```
+
+To run or deploy the sites, see [docs/deploy.md](docs/deploy.md).
 
 ## Repo layout
 
 ```
-docs/                 specs, threat model, challenge checklist, Day 1 guide
-schemas/              JSON Schemas (intent, bond, receipt, closure certificate) + examples
-packages/revoka-js/   core library: sign/verify locks, bonds, receipts (jose + Ajv)
-packages/revoka-mcp/  MCP server exposing Revoka tools to agents
-worker/               Cloudflare Worker: signing service, Freeze state, shared limits
-policies/             Cedar policies (what an intent may allow)
-demo-sites/revoka/    Revoka's own site: the agent other teams' agents call
-demo-sites/railco/    made-up train booking site that verifies Revoka
-demo-sites/demo-hotel made-up hotel site that verifies Revoka
-tests/attacks/        Promptfoo attack tests (prompt injection, replay, scope creep)
-scripts/              key generation, schema validation
+demo-sites/revoka/      Revoka's own site and agent, and revoka-guard.js
+demo-sites/railco/      made-up train booking site
+demo-sites/demo-hotel/  made-up hotel site
+worker/                 Revoka ID, the service behind limits, Freeze and signed records
+packages/revoka-js/     revoka-core, the library for Locks, Bonds, Freeze and receipts
+packages/revoka-mcp/    the same safety tools for any MCP client
+schemas/                JSON Schemas and examples
+tests/attacks/          the attack suite
+docs/                   specs, architecture, threat model and deployment
 ```
 
-## Quick start
+`revoka-core` and `revoka-mcp` are not on npm yet, so use them from this repository.
 
-```bash
-npm install
-npm run keys              # creates a local dev keypair in keys/ (git-ignored)
-npm run validate:schemas  # checks schemas/examples against schemas/
-npm test
-```
-
-## Stack
-
-Web Crypto + `jose` (Ed25519 / EdDSA JWS) · Cedar (WASM) policies · Ajv JSON Schema ·
-Cloudflare Workers · Promptfoo · gitleaks + Semgrep.
-
-## Status
-
-🚧 Scaffold. See [docs/day-1.md](docs/day-1.md) for where to start.
+Built with Web Crypto and [`jose`](https://github.com/panva/jose) (Ed25519 signatures),
+Cloudflare Workers and the challenge's browser runtime.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The browser runtime in each site's `public/runtime/` folder has its
+own [licence](demo-sites/revoka/public/runtime/LICENSE.txt).
