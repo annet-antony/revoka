@@ -140,6 +140,7 @@ export class LimitsClient {
       ok: true,
       page: HOME,
       networkUrl: NETWORK_URL,
+      partners: [{ name: "Agent Customs", link: "https://montbaga.github.io/agent-customs/", note: "Another team's site. It inspects agent sites before you use them." }],
       needs: "Only amounts, a currency and a limit code, or a record's fingerprint. Never names, emails or card details.",
       howToAdd: [
         "Add networkUrl to your agent's tools, its origin to allowed_peers, and a name for it in link_labels.",
