@@ -29,7 +29,7 @@ Payload: the intent in [`schemas/intent.schema.json`](../schemas/intent.schema.j
 | `sub` | Pseudonymous user id (who agreed) |
 | `aud` | The receiving site's origin, e.g. `https://railco.example` |
 | `jti` | Unique id of this Lock, used once |
-| `iat` / `exp` | Issued at / expires at (seconds). At most 15 minutes apart |
+| `iat` / `exp` | Issued at / expires at (seconds). At most 15 minutes apart; 24 hours for a [shared limit](spec-limits.md) (`action: "spend"`) |
 | `action` | `book`, `cancel` or `modify` |
 | `item` | What it is about (route and date, room and nights) |
 | `limits` | `maxPrice`, `currency`, `maxQuantity` |
@@ -62,7 +62,7 @@ Example intent (before signing): [`schemas/examples/intent.railco.json`](../sche
 2. `alg` is `EdDSA` (no other algorithm is accepted).
 3. `typ` is `revoka-lock+jwt`.
 4. `aud` is this site's own origin.
-5. The Lock has not expired (`exp`), and `exp - iat` is at most 15 minutes.
+5. The Lock has not expired (`exp`), and `exp - iat` is at most 15 minutes (24 hours for `action: "spend"`).
 6. `v` is a version the site knows.
 7. `confirmed.by` is `"user"`.
 8. `jti` has not been used before on this site (store it once accepted).

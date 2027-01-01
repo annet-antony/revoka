@@ -7,8 +7,8 @@ import { RevokaWallet } from "./revoka-wallet.js";
 export class LimitsClient {
   static MAX_TOTAL = 10000;
   static MAX_PURCHASES = 20;
-  /** A limit lasts 15 minutes, the longest life any Revoka Lock has. */
-  static MINUTES = 15;
+  /** How long a limit may last, in minutes. The visitor sees it before signing. */
+  static LIFETIMES = { 15: "15 minutes", 60: "1 hour", 1440: "24 hours" };
 
   constructor({ wallet = new RevokaWallet() } = {}) {
     this.wallet = wallet;
@@ -17,7 +17,7 @@ export class LimitsClient {
   }
 
   /** Check the terms of a new limit. :return: { ok, terms } or { ok: false, reason } */
-  static checkTerms({ maxTotal, currency, maxPurchases = 1 } = {}) {
+  static checkTerms({ maxTotal, currency, maxPurchases = 1, minutes = 15 } = {}) {
     if (typeof maxTotal !== "number" || !(maxTotal > 0) || maxTotal > LimitsClient.MAX_TOTAL || Math.abs(Math.round(maxTotal * 100) - maxTotal * 100) > 1e-4) {
       return { ok: false, field: "maxTotal", reason: `Give a total above 0 and up to ${LimitsClient.MAX_TOTAL}, with at most two decimals.` };
     }
@@ -27,7 +27,10 @@ export class LimitsClient {
     if (!Number.isInteger(maxPurchases) || maxPurchases < 1 || maxPurchases > LimitsClient.MAX_PURCHASES) {
       return { ok: false, field: "maxPurchases", reason: `Give the number of purchases, 1 to ${LimitsClient.MAX_PURCHASES}.` };
     }
-    return { ok: true, terms: { maxTotal, currency, maxPurchases } };
+    if (!Object.hasOwn(LimitsClient.LIFETIMES, minutes)) {
+      return { ok: false, field: "minutes", reason: "A limit lasts 15 minutes, 60 minutes (1 hour) or 1440 minutes (24 hours)." };
+    }
+    return { ok: true, terms: { maxTotal, currency, maxPurchases, minutes } };
   }
 
   /** The terms in words, for the dialog and the signing window. */
@@ -35,7 +38,7 @@ export class LimitsClient {
     return {
       "Most in total": `${terms.maxTotal.toFixed(2)} ${terms.currency}`,
       "Most purchases": String(terms.maxPurchases),
-      "Lasts": `${LimitsClient.MINUTES} minutes`,
+      "Lasts": LimitsClient.LIFETIMES[terms.minutes],
     };
   }
 
@@ -46,7 +49,7 @@ export class LimitsClient {
   async setLimit(args, askedBy) {
     const check = LimitsClient.checkTerms(args);
     if (!check.ok) return check;
-    const { maxTotal, currency, maxPurchases } = check.terms;
+    const { maxTotal, currency, maxPurchases, minutes } = check.terms;
     await this.wallet.init();
     const { privateKey, kid } = this.wallet;
     const now = Date.now();
@@ -59,7 +62,7 @@ export class LimitsClient {
       item: { askedBy },
       limits: { maxPrice: maxTotal, currency, maxQuantity: maxPurchases },
       confirmed: { by: "user", at: Math.floor(now / 1000) },
-    }, privateKey, kid, { lifetimeSeconds: LimitsClient.MINUTES * 60, now, jwk: this.wallet.jwk });
+    }, privateKey, kid, { lifetimeSeconds: minutes * 60, now, jwk: this.wallet.jwk });
     return LimitsClient.answer(await this.http.post(`${this.issuer}/limits`, { lock }));
   }
 
@@ -109,7 +112,7 @@ export class LimitsClient {
         "Tell your agent to ask Revoka before it buys.",
         `To stop a tricked agent too, call spend() from ${HOME}revoka-guard.js in the code that makes the purchase.`,
       ],
-      limits: { maxTotal: LimitsClient.MAX_TOTAL, maxPurchases: LimitsClient.MAX_PURCHASES, minutes: LimitsClient.MINUTES },
+      limits: { maxTotal: LimitsClient.MAX_TOTAL, maxPurchases: LimitsClient.MAX_PURCHASES, minutes: Object.keys(LimitsClient.LIFETIMES).map(Number) },
       worksForAnySite: {
         signedLimit: "The visitor signs it in Revoka's own window. One limit can cover purchases on several sites.",
         check: "Any agent can ask whether a purchase fits. It is advice until the site's own code enforces it.",

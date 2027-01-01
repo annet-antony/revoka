@@ -54,7 +54,7 @@ export class RevokaPage {
   }
 }
 
-const EVENTS = { "lock.signed": "Limit signed", "check.passed": "Check: allowed", "check.failed": "Blocked", "action.done": "Purchase recorded" };
+const EVENTS = { "lock.signed": "Limit signed", "check.passed": "Check: allowed", "check.failed": "Blocked", "action.done": "Purchase recorded", "undo.done": "Purchase taken back" };
 const money = (amount, currency) => `${amount.toFixed(2)} ${currency}`;
 
 class PageView {
@@ -62,7 +62,7 @@ class PageView {
     this.page = page;
     this.$ = (id) => document.getElementById(id);
     page.onChange = () => this.render();
-    this.form("limit-form", "limit-error", (f) => page.setLimit({ maxTotal: Number(f.total.value), currency: f.currency.value, maxPurchases: Number(f.purchases.value) }), () => {
+    this.form("limit-form", "limit-error", (f) => page.setLimit({ maxTotal: Number(f.total.value), currency: f.currency.value, maxPurchases: Number(f.purchases.value), minutes: Number(f.minutes.value) }), () => {
       this.$("check-form").elements.code.value = page.limit.code;
     });
     this.form("check-form", "check-error", (f) => page.check({ code: f.code.value, total: Number(f.total.value), currency: f.currency.value }));
@@ -93,8 +93,8 @@ class PageView {
       `"tools": ["${NETWORK_URL}"]`,
       "",
       "// your agent's instructions",
-      "- When the visitor sets a budget, ask revoka: \"Set a limit: EUR 40, 2 purchases\".",
-      "- Before buying, ask revoka: \"Check <code>: EUR 31\". If it says BLOCK, do not buy.",
+      "- When the visitor sets a budget, ask revoka: \"Set a limit: USD 40, 2 purchases, 24 hours\".",
+      "- Before buying, ask revoka: \"Check <code>: USD 31\". If it says BLOCK, do not buy.",
     ].join("\n");
   }
 
@@ -102,8 +102,9 @@ class PageView {
     return [
       `import { spend } from "${HOME}revoka-guard.js";`,
       "",
-      "const answer = await spend({ code, total: 31, currency: \"EUR\", ref: \"order-1001\" });",
+      "const answer = await spend({ code, total: 31, currency: \"USD\", ref: \"order-1001\" });",
       "if (!answer.allowed) return { ok: false, reason: answer.reason };",
+      "// ...make the purchase. If it fails: await answer.release();",
     ].join("\n");
   }
 
@@ -124,7 +125,7 @@ class PageView {
     if (limit) {
       this.$("limit-result").hidden = false;
       this.$("limit-code").textContent = limit.code;
-      this.$("limit-terms").textContent = `Up to ${money(limit.maxTotal, limit.currency)}, ${limit.maxPurchases} ${limit.maxPurchases === 1 ? "purchase" : "purchases"}, until ${new Date(limit.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`;
+      this.$("limit-terms").textContent = `Up to ${money(limit.maxTotal, limit.currency)}, ${limit.maxPurchases} ${limit.maxPurchases === 1 ? "purchase" : "purchases"}, until ${new Date(limit.expiresAt).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}.`;
     }
     if (verdict) {
       const box = this.$("verdict");

@@ -1,7 +1,7 @@
 # Shared spending limits: Revoka as an agent other sites call
 
 A Lock covers one booking on one site. A **shared limit** is a Lock that any site can
-check: "up to 40 EUR and 2 purchases in the next 15 minutes". The visitor signs it once in
+check: "up to 40 USD and 2 purchases in the next 24 hours". The visitor signs it once in
 Revoka's own window, gets a code such as `RV-7K2Q-M4XD-9TBA`, and every site that asks
 Revoka counts against the same limit.
 
@@ -14,7 +14,7 @@ Site: `demo-sites/revoka`. Service: `worker/src/limits.js`, inside Revoka ID.
 | `allowed_peers` in `agent-manifest.json` | `https://revoka.revokaopenagent.workers.dev` |
 | `link_labels` in the `.hocon` | `"https://revoka.revokaopenagent.workers.dev/revoka": "Revoka"` |
 | The agent's `tools` | `https://revoka.revokaopenagent.workers.dev/revoka` |
-| The agent's instructions | When to ask, such as "Before buying, ask revoka: Check `<code>`: EUR 31" |
+| The agent's instructions | When to ask, such as "Before buying, ask revoka: Check `<code>`: USD 31" |
 
 Requests hold only amounts, a currency and a code. Revoka shares four actions with any site:
 
@@ -33,6 +33,7 @@ visitor signs in a top-level window that the caller cannot read or click.
 
 An agent's check is advice: a tricked agent can skip it. A site enforces the limit by calling
 `spend()` from `revoka-guard.js` in the code that makes the purchase. It fails closed.
+If the purchase then fails, `answer.release()` gives its money back.
 RailCo and Lumenlake Hotel do this when a booking carries a `revokaCode`.
 
 ## What works for a site that knows nothing else about Revoka
@@ -52,13 +53,17 @@ RailCo and Lumenlake Hotel do this when a booking carries a `revokaCode`.
 - `GET /limits/:code`
 - `POST /limits/:code/check` `{ total, currency, site }`
 - `POST /limits/:code/spend` `{ total, currency, ref, site }`: the same `ref` and total count once.
+- `POST /limits/:code/release` `{ ref, releaseKey, site }`: take back a counted purchase that did
+  not happen. Only the answer that counted it holds `releaseKey`.
 - `GET /limits/:code/receipts`
 
 ## Rules
 
+- The visitor chooses 15 minutes, 1 hour or 24 hours. Locks for one booking stay at 15 minutes at most.
 - One Durable Object per limit answers one request at a time, so two sites cannot spend the same money.
 - The code comes from the signed Lock, so sending the same Lock again never refills a limit.
 - Anyone with the code can read its receipts and use the limit up, but cannot raise it. `site`
   is what the caller says it is, not proof.
-- A purchase that is later undone does not refill the limit.
+- At most 20 purchases can be taken back. RailCo and the hotel do not do it when a visitor later
+  cancels a booking, only when the booking itself fails.
 - A limit's data is deleted after 30 days.

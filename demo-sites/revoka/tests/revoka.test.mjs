@@ -28,7 +28,7 @@ test("the visitor signs a limit, checks a purchase and reads intact receipts", a
 
 test("bad terms are refused before anything is signed", async () => {
   const client = newClient();
-  for (const [over, field] of [[{ maxTotal: 0 }, "maxTotal"], [{ maxTotal: 1.005 }, "maxTotal"], [{ maxTotal: 1e6 }, "maxTotal"], [{ currency: "euro" }, "currency"], [{ maxPurchases: 1.5 }, "maxPurchases"]]) {
+  for (const [over, field] of [[{ maxTotal: 0 }, "maxTotal"], [{ maxTotal: 1.005 }, "maxTotal"], [{ maxTotal: 1e6 }, "maxTotal"], [{ currency: "euro" }, "currency"], [{ maxPurchases: 1.5 }, "maxPurchases"], [{ minutes: 100000 }, "minutes"]]) {
     const result = await client.setLimit({ ...TERMS, ...over });
     assert.equal(result.field, field);
   }
@@ -38,11 +38,14 @@ test("the guard records a purchase, counts a repeat once and then blocks", async
   const { code } = await newClient().setLimit(TERMS);
   const buy = (ref, total) => spend({ code, total, currency: "EUR", ref, ...guard });
   assert.deepEqual(await check({ code, total: 30, currency: "EUR", ...guard }), { allowed: true, left: 40, currency: "EUR" });
-  assert.equal((await buy("a", 30)).left, 10);
+  const first = await buy("a", 30);
+  assert.equal(first.left, 10);
   assert.equal((await buy("a", 30)).left, 10);
   const over = await buy("b", 11);
   assert.equal(over.allowed, false);
   assert.match(over.reason, /more than the 10\.00 EUR left/);
+  assert.equal(await first.release(), true);
+  assert.equal((await buy("b", 11)).left, 29);
 });
 
 test("Freeze blocks the guard, and the guard fails closed", async () => {

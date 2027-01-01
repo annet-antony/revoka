@@ -1022,6 +1022,8 @@ async function generateKeyPair(alg, options) {
 var LOCK_TYPE = "revoka-lock+jwt";
 var LOCK_VERSION = "revoka.intent/0.1";
 var MAX_LIFETIME_SECONDS = 15 * 60;
+var MAX_SPEND_LIFETIME_SECONDS = 24 * 3600;
+var maxLifetime = (action) => action === "spend" ? MAX_SPEND_LIFETIME_SECONDS : MAX_LIFETIME_SECONDS;
 function checkIntent(intent) {
   const need = ["jti", "iss", "sub", "aud", "action", "limits", "confirmed"];
   for (const key of need) {
@@ -1036,7 +1038,7 @@ function checkIntent(intent) {
 async function signLock(intent, privateKey, kid, { lifetimeSeconds = 600, now = Date.now(), jwk } = {}) {
   checkIntent(intent);
   if (!kid) throw new Error("A kid is needed so sites know which key to check.");
-  const life = Math.min(lifetimeSeconds, MAX_LIFETIME_SECONDS);
+  const life = Math.min(lifetimeSeconds, maxLifetime(intent.action));
   const iat = Math.floor(now / 1e3);
   const { iss, sub, aud, jti, ...rest } = intent;
   return new SignJWT({ ...rest, v: LOCK_VERSION }).setProtectedHeader({ alg: "EdDSA", kid, typ: LOCK_TYPE, ...jwk ? { jwk } : {} }).setIssuer(iss).setSubject(sub).setAudience(aud).setJti(jti).setIssuedAt(iat).setExpirationTime(iat + life).sign(privateKey);
@@ -1053,7 +1055,7 @@ async function verifyLock(lock, getPublicKey, { expectedSite, seenJti, now = Dat
     requiredClaims: ["iss", "sub", "jti", "iat", "exp"]
   });
   if (payload.v !== LOCK_VERSION) throw new Error(`Unknown Lock version ${payload.v}.`);
-  if (payload.exp - payload.iat > MAX_LIFETIME_SECONDS) throw new Error("Lock lives too long.");
+  if (payload.exp - payload.iat > maxLifetime(payload.action)) throw new Error("Lock lives too long.");
   if (payload.confirmed?.by !== "user") throw new Error("Lock was not confirmed by the user.");
   if (seenJti.has(payload.jti)) throw new Error("Lock was already used (replay).");
   seenJti.add(payload.jti);

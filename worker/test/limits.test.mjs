@@ -4,7 +4,7 @@ import { generateKeyPair, exportJWK, calculateJwkThumbprint, importJWK } from "j
 import { signLock } from "../../packages/revoka-js/src/lock.js";
 import { signFreeze } from "../../packages/revoka-js/src/freeze.js";
 import { verifyChain } from "../../packages/revoka-js/src/receipts.js";
-import { MAX_RECEIPTS, toCents } from "../src/limits.js";
+import { MAX_RECEIPTS, MAX_RELEASES, toCents } from "../src/limits.js";
 import { makeIssuer } from "./fake-issuer.mjs";
 
 const ID = await makeIssuer();
@@ -118,4 +118,35 @@ test("the log is capped, but purchases are always in it", async () => {
   const { receipts } = (await ID.http.get(`${ID.issuer}/limits/${code}/receipts`)).body;
   assert.equal(receipts.length, MAX_RECEIPTS + 1);
   assert.equal(receipts.at(-1).receipt.event, "action.done");
+});
+
+test("a failed purchase gives its money back once, and only to the buyer that holds its key", async () => {
+  const { code } = await create();
+  const spent = (await ask(code, "spend", { total: 30, ref: "r" })).body;
+  assert.ok(spent.releaseKey);
+  assert.equal((await ask(code, "spend", { total: 30, ref: "r" })).body.releaseKey, undefined);
+  for (const bad of [{ ref: "r" }, { ref: "r", releaseKey: "guess" }, { ref: "other", releaseKey: spent.releaseKey }, { ref: "constructor", releaseKey: spent.releaseKey }]) {
+    assert.equal((await ask(code, "release", bad)).status, 403);
+  }
+  const back = (await ask(code, "release", { ref: "r", releaseKey: spent.releaseKey })).body;
+  assert.deepEqual([back.left, back.purchasesLeft], [40, 2]);
+  assert.equal((await ask(code, "release", { ref: "r", releaseKey: spent.releaseKey })).status, 403);
+  const { receipts } = (await ID.http.get(`${ID.issuer}/limits/${code}/receipts`)).body;
+  assert.equal(receipts.at(-1).receipt.event, "undo.done");
+});
+
+test("a limit can take back only so many purchases", async () => {
+  const { code } = await create();
+  let status;
+  for (let i = 0; i <= MAX_RELEASES; i++) {
+    const { releaseKey } = (await ask(code, "spend", { total: 1, ref: `r${i}` })).body;
+    ({ status } = await ask(code, "release", { ref: `r${i}`, releaseKey }));
+    assert.equal(status, i < MAX_RELEASES ? 200 : 409);
+  }
+});
+
+test("a shared limit may last 24 hours, never longer", async () => {
+  const hours = async (h) => (Date.parse((await create({}, { lifetimeSeconds: h * 3600 })).expiresAt) - Date.now()) / 3600_000;
+  assert.ok(Math.abs((await hours(24)) - 24) < 0.01);
+  assert.ok((await hours(48)) <= 24);
 });

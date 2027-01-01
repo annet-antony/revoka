@@ -206,3 +206,14 @@ test("a shared Revoka limit that says no stops the booking, and one Lock never b
   const both = await Promise.all([page.agentBookTicket(args), page.agentBookTicket(args)]);
   assert.equal(both.filter((r) => r.ok).length, 1);
 });
+
+test("when the booking itself fails, the shared Revoka limit gets its money back", async () => {
+  let released = 0;
+  const page = new RailCoPage({ site: SITE, lockWallet: newWallet(), fetchJson: ID.fetchJson, spendLimit: async () => ({ allowed: true, release: async () => (released++, true) }) });
+  const { lockId } = await lockFor(page);
+  const train = RailCoData.TRAINS.find((t) => t.from === "Northport" && t.to === "Lakeside");
+  page.bookTicket = () => ({ ok: false, reason: "The last seat just went." });
+  const r = await page.agentBookTicket({ lockId, trainId: train.id, date, passengers: 1, name: "Ana Silva", revokaCode: "RV-7K2Q-M4XD-9TBA" });
+  assert.equal(r.ok, false);
+  assert.equal(released, 1);
+});

@@ -49,7 +49,7 @@ Any site's code  ─ spend(code, 31 EUR) ─▶ Revoka ID /limits (one Durable O
   Browsers keep each site's storage apart, so each site has its own wallet; a shared
   wallet (passkeys or a wallet app) is future work.
 - **When sites check Freeze:** before every agent action, and they fail closed. Locks
-  live 15 minutes at most, so a Freeze also stops Locks signed before it.
+  live 15 minutes at most (a shared limit up to 24 hours, with Freeze asked every time), so a Freeze also stops Locks signed before it.
 - **Shared limits use Revoka's own wallet:** the signing window is on Revoka's site, so one
   key signs them whichever site asks, and one Freeze there stops them all. The wallets on
   RailCo and Lumenlake stay separate.

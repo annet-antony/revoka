@@ -5,6 +5,7 @@
 //   GET  /limits/:code                                              -> what is left
 //   POST /limits/:code/check      { total, currency, site? }        -> ALLOW or BLOCK, spends nothing
 //   POST /limits/:code/spend      { total, currency, ref, site? }   -> ALLOW (and counted) or BLOCK
+//   POST /limits/:code/release    { ref, releaseKey, site? }        -> the purchase did not happen: its money is back
 //   GET  /limits/:code/receipts                                     -> the signed, hash-chained log
 //
 // The limit is a Revoka Lock with action "spend", signed by the visitor's own wallet in
@@ -23,6 +24,8 @@ const CODE = /^RV-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]
 const KEEP_MS = 30 * 24 * 3600 * 1000;
 /** Most log entries one limit keeps, so a caller cannot grow it forever. */
 export const MAX_RECEIPTS = 100;
+/** Most purchases one limit can take back, so spending and releasing cannot go on forever. */
+export const MAX_RELEASES = 20;
 
 const problem = (status, error) => ({ status, body: { ok: false, error } });
 const units = (cents) => cents / 100;
@@ -91,7 +94,7 @@ export class LimitLedger {
 
   async op_create({ limit }, now) {
     if (!(await this.storage.get("limit"))) {
-      await this.storage.put("limit", { ...limit, spentCents: 0, purchases: {} });
+      await this.storage.put("limit", { ...limit, spentCents: 0, purchases: {}, releaseKeys: {}, releases: 0 });
       await this.log(limit, "lock.signed", "user", { maxTotal: units(limit.maxCents), currency: limit.currency, maxPurchases: limit.maxPurchases, site: limit.askedBy }, now);
       await this.storage.setAlarm?.(now + KEEP_MS);
     }
@@ -122,6 +125,24 @@ export class LimitLedger {
     return this.decide(args, now, true);
   }
 
+  /** A purchase that was counted did not happen. Only its buyer has the key that spend() gave out. */
+  async op_release({ ref, releaseKey, site }, now) {
+    const limit = await this.storage.get("limit");
+    if (!limit) return this.unknown();
+    if (!releaseKey || !Object.hasOwn(limit.purchases, ref) || limit.releaseKeys[ref] !== releaseKey) {
+      return problem(403, "No purchase under this limit has this ref and releaseKey.");
+    }
+    if (limit.releases >= MAX_RELEASES) return problem(409, "This limit has taken back as many purchases as it can.");
+    const cents = limit.purchases[ref];
+    limit.spentCents -= cents;
+    limit.releases += 1;
+    delete limit.purchases[ref];
+    delete limit.releaseKeys[ref];
+    await this.storage.put("limit", limit);
+    await this.log(limit, "undo.done", "worker", { total: units(cents), currency: limit.currency, site: siteOrigin(site) }, now);
+    return { status: 200, body: { ok: true, released: true, ...this.summary(limit, now) } };
+  }
+
   unknown() {
     return problem(404, "No Revoka limit has this code. Ask the visitor to set one.");
   }
@@ -146,7 +167,7 @@ export class LimitLedger {
     if (!limit) return this.unknown();
     const cents = toCents(total);
     if (cents === null) return problem(400, "total must be a number with at most two decimals, such as 31.50.");
-    const before = spend ? limit.purchases[ref] : undefined;
+    const before = spend && Object.hasOwn(limit.purchases, ref) ? limit.purchases[ref] : undefined;
     if (before !== undefined && before === cents && currency === limit.currency) {
       // The same purchase sent again, such as after a lost answer. It counts once.
       return { status: 200, body: { ok: true, verdict: "ALLOW", reasons: [], counted: true, repeated: true, ...this.summary(limit, now) } };
@@ -160,20 +181,23 @@ export class LimitLedger {
     else if (cents > limit.maxCents - limit.spentCents) reasons.push(`${total.toFixed(2)} ${currency} is more than the ${state.left.toFixed(2)} ${currency} left of this limit.`);
     if (state.purchasesLeft < 1) reasons.push("Every purchase this limit allows was already made.");
     const allowed = reasons.length === 0;
+    let releaseKey;
     if (allowed && spend) {
+      releaseKey = crypto.randomUUID();
+      limit.releaseKeys[ref] = releaseKey;
       limit.spentCents += cents;
       limit.purchases[ref] = cents;
       await this.storage.put("limit", limit);
     }
     const event = !allowed ? "check.failed" : spend ? "action.done" : "check.passed";
     await this.log(limit, event, "worker", { total, currency, site: siteOrigin(site), ...(allowed ? {} : { reason: reasons.join(" ") }) }, now);
-    return { status: 200, body: { ok: true, verdict: allowed ? "ALLOW" : "BLOCK", reasons, counted: allowed && spend, ...this.summary(limit, now) } };
+    return { status: 200, body: { ok: true, verdict: allowed ? "ALLOW" : "BLOCK", reasons, counted: allowed && spend, ...(releaseKey ? { releaseKey } : {}), ...this.summary(limit, now) } };
   }
 
   async log(limit, event, actor, data, now) {
     const chain = (await this.storage.get("receipts")) || [];
-    // Purchases are always logged: maxPurchases bounds them. Checks stop at the cap.
-    if (chain.length >= MAX_RECEIPTS && event !== "action.done") return;
+    // Purchases and releases are always logged: their own caps bound them. Checks stop at the cap.
+    if (chain.length >= MAX_RECEIPTS && !["action.done", "undo.done"].includes(event)) return;
     const key = await signingKey(this.env);
     const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
     await this.storage.put("receipts", await appendReceipt(chain, { event, actor, ref: limit.code, data: clean, at: Math.floor(now / 1000) }, key.privateKey, key.kid));
@@ -234,6 +258,10 @@ export async function handleLimits(request, path, env, { issuer, now, frozenStat
     if (owner.status !== 200) return owner;
     const { frozen } = await frozenState(owner.body.jkt);
     return askLedger(env, name, op, { total, currency, ref, site, frozen: !!frozen }, now);
+  }
+  if (request.method === "POST" && op === "release") {
+    const { ref, releaseKey, site } = await readJson();
+    return askLedger(env, name, op, { ref: String(ref), releaseKey, site }, now);
   }
   return problem(404, "Not found.");
 }

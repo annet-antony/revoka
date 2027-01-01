@@ -5,6 +5,9 @@ import { SignJWT, jwtVerify, decodeProtectedHeader } from "jose";
 export const LOCK_TYPE = "revoka-lock+jwt";
 export const LOCK_VERSION = "revoka.intent/0.1";
 const MAX_LIFETIME_SECONDS = 15 * 60;
+/** A shared limit ("spend") may last a day: it is counted, and Freeze stops it on every check. */
+export const MAX_SPEND_LIFETIME_SECONDS = 24 * 3600;
+const maxLifetime = (action) => (action === "spend" ? MAX_SPEND_LIFETIME_SECONDS : MAX_LIFETIME_SECONDS);
 
 function checkIntent(intent) {
   const need = ["jti", "iss", "sub", "aud", "action", "limits", "confirmed"];
@@ -20,13 +23,13 @@ function checkIntent(intent) {
 
 /**
  * Sign a confirmed intent. Returns the Lock as a compact string "header.payload.signature".
- * lifetimeSeconds: how long the Lock is valid (default 10 minutes, at most 15).
+ * lifetimeSeconds: how long the Lock is valid (default 10 minutes, at most 15; a day for "spend").
  * jwk: optional public JWK of the signer, put in the header (needed for Revoka Check).
  */
 export async function signLock(intent, privateKey, kid, { lifetimeSeconds = 600, now = Date.now(), jwk } = {}) {
   checkIntent(intent);
   if (!kid) throw new Error("A kid is needed so sites know which key to check.");
-  const life = Math.min(lifetimeSeconds, MAX_LIFETIME_SECONDS);
+  const life = Math.min(lifetimeSeconds, maxLifetime(intent.action));
   const iat = Math.floor(now / 1000);
   const { iss, sub, aud, jti, ...rest } = intent;
   return new SignJWT({ ...rest, v: LOCK_VERSION })
@@ -59,7 +62,7 @@ export async function verifyLock(lock, getPublicKey, { expectedSite, seenJti, no
     requiredClaims: ["iss", "sub", "jti", "iat", "exp"],
   });
   if (payload.v !== LOCK_VERSION) throw new Error(`Unknown Lock version ${payload.v}.`);
-  if (payload.exp - payload.iat > MAX_LIFETIME_SECONDS) throw new Error("Lock lives too long.");
+  if (payload.exp - payload.iat > maxLifetime(payload.action)) throw new Error("Lock lives too long.");
   if (payload.confirmed?.by !== "user") throw new Error("Lock was not confirmed by the user.");
   if (seenJti.has(payload.jti)) throw new Error("Lock was already used (replay).");
   seenJti.add(payload.jti);

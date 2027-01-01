@@ -22,7 +22,8 @@ export const ACTIONS = {
       maxTotal: { type: "number", minimum: 0.01, maximum: LimitsClient.MAX_TOTAL, description: "Most that may be spent in total." },
       currency,
       maxPurchases: { type: "integer", minimum: 1, maximum: LimitsClient.MAX_PURCHASES, description: "Most purchases. 1 when not given." },
-    }),
+      minutes: { type: "integer", enum: Object.keys(LimitsClient.LIFETIMES).map(Number), description: "How long it lasts: 15 (also when not given), 60 or 1440 (24 hours)." },
+    }, ["maxTotal", "currency", "maxPurchases"]),
   },
   check: {
     name: "check_purchase",

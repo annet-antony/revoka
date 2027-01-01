@@ -311,8 +311,9 @@ export class RailCoPage {
     }
     // Taken before the wait below, so two bookings at once cannot share one Lock.
     this.usedLocks.add(payload.jti);
+    let shared;
     if (args.revokaCode) {
-      const shared = await this.spendLimit({ code: args.revokaCode, total: check.totalCents / 100, currency: "EUR", ref: payload.jti });
+      shared = await this.spendLimit({ code: args.revokaCode, total: check.totalCents / 100, currency: "EUR", ref: payload.jti });
       if (!shared.allowed) {
         this.usedLocks.delete(payload.jti);
         const reason = `Blocked by the visitor's shared Revoka limit: ${shared.reason} Nothing was booked.`;
@@ -322,6 +323,7 @@ export class RailCoPage {
     }
     const result = this.bookTicket(args);
     if (!result.ok) {
+      await shared?.release();
       this.usedLocks.delete(payload.jti);
     } else {
       result.booking.lockId = payload.jti;
