@@ -5,6 +5,7 @@ import { LimitsClient } from "./limits-client.js";
 
 const code = { type: "string", minLength: 17, maxLength: 17, description: "The limit's code, such as RV-7K2Q-M4XD-9TBA, exactly as given." };
 const currency = { type: "string", minLength: 3, maxLength: 3, description: "3-letter currency code in capitals, such as EUR." };
+const fingerprint = { type: "string", minLength: 64, maxLength: 71, description: "The record's SHA-256 fingerprint, 64 hex digits, exactly as given. Never the record itself." };
 const object = (properties, required = Object.keys(properties)) => ({ type: "object", additionalProperties: false, required, properties });
 
 export const ACTIONS = {
@@ -34,6 +35,18 @@ export const ACTIONS = {
       total: { type: "number", minimum: 0, description: "The purchase's full price, with fees." },
       currency,
     }),
+  },
+  signRecord: {
+    name: "sign_record",
+    description: "Sign and date another site's record from its SHA-256 fingerprint alone. The first date for a record stands. Returns signedAt and checkAt, a public link to the signature. It proves when the record existed, not that its contents are true.",
+    effect: "read",
+    inputSchema: object({ fingerprint }),
+  },
+  checkRecord: {
+    name: "check_record",
+    description: "Check whether Revoka signed a record with this fingerprint, and when. ok false means it has not, or the record was changed. Signs nothing.",
+    effect: "read",
+    inputSchema: object({ fingerprint }),
   },
   receipts: {
     name: "get_receipts",

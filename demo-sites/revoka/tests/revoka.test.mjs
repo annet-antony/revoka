@@ -5,7 +5,7 @@ import { RevokaPage } from "../public/js/app.js";
 import { LimitsClient } from "../public/js/limits-client.js";
 import { RevokaWallet } from "../public/js/revoka-wallet.js";
 import { registerActions } from "../public/bridge/bridge-actions.js";
-import { check, spend } from "../public/revoka-guard.js";
+import { check, signFingerprint, signRecord, spend } from "../public/revoka-guard.js";
 import { handleIssuer } from "../../../worker/src/issuer.js";
 import { makeIssuer } from "../../../worker/test/fake-issuer.mjs";
 
@@ -76,4 +76,21 @@ test("other sites can read and check, and set_limit always asks in Revoka's wind
   const log = await shared.get("get_receipts").execute({ code });
   assert.equal(log.intact, true);
   assert.equal(log.latest[1].site, "https://b.example");
+});
+
+test("another site signs and checks its record, from code or through its agent", async () => {
+  const signed = await signRecord('{"case":7}', guard);
+  assert.equal(signed.ok, true, signed.reason);
+  assert.equal((await signFingerprint(signed.fingerprint.toUpperCase(), guard)).stamp, signed.stamp);
+  assert.equal((await signFingerprint(undefined, guard)).ok, false);
+  const shared = new Map();
+  registerActions({ register: (a) => shared.set(a.name, a) }, newClient());
+  const again = await shared.get("sign_record").execute({ fingerprint: signed.fingerprint });
+  assert.equal(again.signedAt, signed.at);
+  assert.match(again.proves, /does not prove that its contents are true/);
+  assert.equal(again.stamp, undefined);
+  assert.equal((await shared.get("check_record").execute({ fingerprint: signed.fingerprint })).ok, true);
+  assert.equal((await shared.get("check_record").execute({ fingerprint: "f".repeat(64) })).ok, false);
+  assert.equal((await shared.get("sign_record").execute({ fingerprint: "the record itself" })).ok, false);
+  assert.equal((await signRecord("x", { ...guard, send: async () => { throw new Error("offline"); } })).ok, false);
 });

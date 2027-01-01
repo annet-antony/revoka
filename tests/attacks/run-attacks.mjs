@@ -14,7 +14,7 @@ import { spend } from "../../demo-sites/revoka/public/revoka-guard.js";
 import { registerActions as shareRevoka } from "../../demo-sites/revoka/public/bridge/bridge-actions.js";
 import { handleIssuer } from "../../worker/src/issuer.js";
 import { makeIssuer } from "../../worker/test/fake-issuer.mjs";
-import { verifyBond, verifyChain, signFreeze } from "../../packages/revoka-js/src/index.js";
+import { verifyBond, verifyChain, signFreeze, fingerprintOf, verifyStamp } from "../../packages/revoka-js/src/index.js";
 import { createRevokaServer } from "../../packages/revoka-mcp/src/tools.js";
 import { walletFromJwk } from "../../packages/revoka-mcp/src/wallet.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -201,6 +201,13 @@ const attacks = [
     shareRevoka({ register: (a) => shared.set(a.name, a) }, limitsClient());
     const a = shared.get("set_limit");
     return { blocked: a.effect === "irreversible" && a.confirmsInWindow === true, how: "The runtime opens set_limit only in Revoka's own window, where the visitor signs or declines." };
+  }],
+  ["T19", "Show an old signed date with a changed record", async () => {
+    const client = limitsClient();
+    const { stamp } = await client.signRecord(await fingerprintOf("refund due: 20 EUR"));
+    const edited = await fingerprintOf("refund due: 2000 EUR");
+    const how = await verifyStamp(stamp, edited, await client.publishedKeys(), { issuer: ID.issuer }).then(() => null, (e) => e.message);
+    return { blocked: !!how && !(await client.checkRecord(edited)).ok, how };
   }],
 ];
 

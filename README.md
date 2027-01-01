@@ -23,6 +23,7 @@ When an AI agent acts on a website for you, Revoka makes sure that:
 | Revoka Bonds | Per-site signed undo promise; closure certificate when the bond is settled | [docs/spec-bonds.md](docs/spec-bonds.md) |
 | Revoka Freeze | One switch that revokes every live Lock and Bond | [docs/spec-freeze.md](docs/spec-freeze.md) |
 | Revoka Receipts | Hash-chained, signed log of every step | [docs/spec-receipts.md](docs/spec-receipts.md) |
+| Revoka Stamps | A signed date on any site's record, from its fingerprint alone | [docs/spec-stamps.md](docs/spec-stamps.md) |
 | Shared limits | One signed limit that any site's agent can check by calling Revoka | [docs/spec-limits.md](docs/spec-limits.md) |
 
 ## Repo layout

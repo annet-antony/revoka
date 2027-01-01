@@ -13,6 +13,8 @@ const SHARED = { availability: "bridge", callerOrigins: ["*"] };
 export function registerActions(actions, client = new LimitsClient()) {
   actions.register({ ...ACTIONS.facts, ...SHARED, execute: () => LimitsClient.facts() });
   actions.register({ ...ACTIONS.check, ...SHARED, execute: (args, context) => client.check(args, context?.callerOrigin) });
+  actions.register({ ...ACTIONS.signRecord, ...SHARED, execute: async ({ fingerprint }) => LimitsClient.forAgent(await client.signRecord(fingerprint)) });
+  actions.register({ ...ACTIONS.checkRecord, ...SHARED, execute: async ({ fingerprint }) => LimitsClient.forAgent(await client.checkRecord(fingerprint)) });
   actions.register({ ...ACTIONS.receipts, ...SHARED, execute: async ({ code }) => LimitsClient.forAgent(await client.receipts(code)) });
   actions.register({
     ...ACTIONS.setLimit,

@@ -16,7 +16,7 @@ Site: `demo-sites/revoka`. Service: `worker/src/limits.js`, inside Revoka ID.
 | The agent's `tools` | `https://revoka.revokaopenagent.workers.dev/revoka` |
 | The agent's instructions | When to ask, such as "Before buying, ask revoka: Check `<code>`: USD 31" |
 
-Requests hold only amounts, a currency and a code. Revoka shares four actions with any site:
+Requests hold only amounts, a currency and a code. Revoka shares these limit actions with any site:
 
 | Action | Effect | Result |
 |---|---|---|
@@ -28,6 +28,8 @@ Requests hold only amounts, a currency and a code. Revoka shares four actions wi
 The agentic-web kit advises against sharing a write with `"*"`. `set_limit` does it on
 purpose: it spends nothing, it can only restrict spending, and nothing exists until the
 visitor signs in a top-level window that the caller cannot read or click.
+
+It also shares `sign_record` and `check_record`, see [spec-stamps.md](spec-stamps.md).
 
 ## Make it binding
 

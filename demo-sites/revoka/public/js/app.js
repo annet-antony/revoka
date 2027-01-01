@@ -1,6 +1,7 @@
 // Revoka's page: set a limit, check a purchase, read the receipts, freeze the wallet.
 // The page's forms and the assistant's actions call the same methods on App.page.
 import { LimitsClient } from "./limits-client.js";
+import { fingerprintOf } from "../vendor/revoka-core.js";
 import { HOME, NETWORK_URL } from "./revoka-config.js";
 
 export class RevokaPage {
@@ -66,6 +67,21 @@ class PageView {
       this.$("check-form").elements.code.value = page.limit.code;
     });
     this.form("check-form", "check-error", (f) => page.check({ code: f.code.value, total: Number(f.total.value), currency: f.currency.value }));
+    const showRecord = (action) => async (fields) => {
+      const result = await page.client[action](await fingerprintOf(fields.record.value));
+      this.$("record-result").hidden = !result.ok;
+      if (result.ok) {
+        this.$("record-date").textContent = `Signed on ${new Date(result.signedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+        this.$("record-print").textContent = `sha256:${result.fingerprint}`;
+        this.$("record-link").href = result.checkAt;
+      }
+      return result;
+    };
+    this.form("record-form", "record-error", showRecord("signRecord"));
+    this.$("record-check").addEventListener("click", async () => {
+      const result = await showRecord("checkRecord")(this.$("record-form").elements);
+      this.$("record-error").textContent = result.ok ? "" : result.reason;
+    });
     this.$("freeze").addEventListener("click", async () => {
       const result = await page.setFrozen(!page.frozen);
       this.$("freeze-note").textContent = result.ok ? "" : result.reason;
@@ -94,6 +110,7 @@ class PageView {
       "",
       "// your agent's instructions",
       "- When the visitor sets a budget, ask revoka: \"Set a limit: USD 40, 2 purchases, 24 hours\".",
+      "- When a record is finished, ask revoka: \"Sign record sha256:<its fingerprint>\".",
       "- Before buying, ask revoka: \"Check <code>: USD 31\". If it says BLOCK, do not buy.",
     ].join("\n");
   }

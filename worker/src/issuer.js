@@ -5,6 +5,7 @@
 //   GET  /freeze/:jkt              { frozen } for a wallet key (sites ask before acting)
 //   POST /freeze                   { token } signed by the wallet key itself
 //   /limits...                     spending limits any site can check, see ./limits.js
+//   /stamps...                     signed dates on other sites' records, see ./stamps.js
 //   GET  /health
 //
 // The issuer never sees the user's private key and never signs a Lock itself: it only
@@ -14,6 +15,7 @@ import { decodeProtectedHeader, calculateJwkThumbprint } from "jose";
 import { attestLock, ISSUER_VERSION, WELL_KNOWN } from "../../packages/revoka-js/src/check.js";
 import { verifyFreeze } from "../../packages/revoka-js/src/freeze.js";
 import { askLedger, handleLimits } from "./limits.js";
+import { handleStamps } from "./stamps.js";
 import { signingKey } from "./signing-key.js";
 
 export { LimitLedger } from "./limits.js";
@@ -97,14 +99,15 @@ export async function handleIssuer(request, env, { now = () => Date.now() } = {}
     }
   }
 
-  if (url.pathname === "/limits" || url.pathname.startsWith("/limits/")) {
-    if (!env.LIMITS) return fail(503, "Revoka limits are not set up on this issuer.");
+  const service = url.pathname.match(/^\/(limits|stamps)(\/|$)/)?.[1];
+  if (service) {
+    if (!env.LIMITS) return fail(503, "Revoka limits and stamps are not set up on this issuer.");
     if (env.ATTEST_LIMIT && request.method === "POST") {
       const { success } = await env.ATTEST_LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") || "anon" });
       if (!success) return fail(429, "Too many requests. Wait a minute.");
     }
     try {
-      const { status, body } = await handleLimits(request, url.pathname, env, {
+      const { status, body } = await (service === "limits" ? handleLimits : handleStamps)(request, url.pathname, env, {
         issuer: origin,
         now: now(),
         frozenState: (jkt) => frozenState(env, jkt),

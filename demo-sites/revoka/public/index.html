@@ -66,6 +66,24 @@
       <ol id="log-list" class="log"></ol>
     </section>
 
+    <section class="card record" aria-labelledby="record-heading">
+      <h2 id="record-heading">Sign a record</h2>
+      <p>Revoka signs and dates a fingerprint of your text. The text itself stays in this browser. The signature proves when the record existed, not that it is true.</p>
+      <form id="record-form">
+        <label>Record <textarea name="record" rows="3" required></textarea></label>
+        <div class="buttons">
+          <button>Sign and date it</button>
+          <button type="button" id="record-check" class="quiet">Check a signed record</button>
+        </div>
+        <p id="record-error" class="error" role="alert"></p>
+        <div id="record-result" class="result" aria-live="polite" hidden>
+          <strong id="record-date"></strong>
+          <p id="record-print" class="code"></p>
+          <p><a id="record-link">See the signature</a></p>
+        </div>
+      </form>
+    </section>
+
     <section class="card freeze" aria-labelledby="freeze-heading">
       <div>
         <h2 id="freeze-heading">Freeze</h2>
@@ -78,7 +96,7 @@
 
     <section id="add" aria-labelledby="add-heading">
       <h2 id="add-heading">Add Revoka to your agent</h2>
-      <p>Your agent calls this network. It sends amounts and a code, never personal details.</p>
+      <p>Your agent calls this network. It sends amounts and a code, or a fingerprint, never personal details.</p>
       <p class="code" id="network-url"></p>
       <div class="snippet"><pre id="agent-code" tabindex="0"></pre><button type="button" class="quiet" data-copy="agent-code">Copy</button></div>
       <h3>Make it binding</h3>
@@ -91,11 +109,12 @@
         <tbody>
           <tr><th scope="row">Signed limit</th><td>Nothing more. The visitor signs it in Revoka's window, and it can cover several sites.</td></tr>
           <tr><th scope="row">Receipts</th><td>Nothing more. They cover what Revoka was asked, not what happened on your site.</td></tr>
+          <tr><th scope="row">Signed record</th><td>Nothing more. Your agent sends the fingerprint of its record, or your code calls <code>signRecord()</code>.</td></tr>
           <tr><th scope="row">Freeze</th><td>Your agent or your code must ask Revoka before each purchase.</td></tr>
           <tr><th scope="row">Undo</th><td>The seller must offer it, by signing a refund promise with the <code>revoka-core</code> library.</td></tr>
         </tbody>
       </table></div>
-      <p>Two made-up shops use all four: <a href="https://revoka-railco.revokaopenagent.workers.dev/">RailCo</a> and <a href="https://revoka-hotel.revokaopenagent.workers.dev/">Lumenlake Hotel</a>.</p>
+      <p>Two made-up shops use the limit, receipts, Freeze and undo: <a href="https://revoka-railco.revokaopenagent.workers.dev/">RailCo</a> and <a href="https://revoka-hotel.revokaopenagent.workers.dev/">Lumenlake Hotel</a>.</p>
     </section>
 
     <section id="assistant" class="assistant card" aria-labelledby="assistant-heading">

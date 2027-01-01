@@ -1328,6 +1328,36 @@ async function verifyAttestedLock(lockToken, attestationToken, { expectedSite, t
   return { payload, jkt, issuer: attestation.iss };
 }
 
+// src/stamps.js
+var STAMP_TYPE = "revoka-stamp+jwt";
+var STAMP_VERSION = "revoka.stamp/0.1";
+function cleanFingerprint(value) {
+  const hex = typeof value === "string" ? value.trim().toLowerCase().replace(/^sha-?256:/, "") : "";
+  return /^[0-9a-f]{64}$/.test(hex) ? hex : null;
+}
+async function fingerprintOf(record) {
+  const bytes = typeof record === "string" ? new TextEncoder().encode(record) : record;
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function signStamp({ fingerprint, issuer, now = Date.now() }, privateKey, kid) {
+  const clean = cleanFingerprint(fingerprint);
+  if (!clean) throw new Error("A stamp needs a SHA-256 fingerprint: 64 hex digits.");
+  return new SignJWT({ v: STAMP_VERSION, fingerprint: clean }).setProtectedHeader({ alg: "EdDSA", typ: STAMP_TYPE, kid }).setIssuer(issuer).setIssuedAt(Math.floor(now / 1e3)).sign(privateKey);
+}
+async function verifyStamp(stamp, fingerprint, getPublicKey, { issuer } = {}) {
+  if (!issuer) throw new Error("verifyStamp needs issuer, the service you trust to date records.");
+  const { payload } = await jwtVerify(stamp, (header) => getPublicKey(header.kid), {
+    algorithms: ["EdDSA"],
+    typ: STAMP_TYPE,
+    issuer,
+    requiredClaims: ["iat"]
+  });
+  if (payload.v !== STAMP_VERSION) throw new Error(`Unknown stamp version ${payload.v}.`);
+  const clean = cleanFingerprint(fingerprint);
+  if (!clean || payload.fingerprint !== clean) throw new Error("This stamp is for another record, or the record was changed.");
+  return { fingerprint: clean, at: new Date(payload.iat * 1e3).toISOString() };
+}
+
 // src/freeze.js
 var FREEZE_TYPE = "revoka-freeze+jws";
 var FREEZE_VERSION = "revoka.freeze/0.1";
@@ -1357,14 +1387,17 @@ export {
   LOCK_TYPE,
   LOCK_VERSION,
   RECEIPT_VERSION,
+  STAMP_VERSION,
   WELL_KNOWN,
   appendReceipt,
   calculateJwkThumbprint,
   canonicalJson,
   checkOrigin,
+  cleanFingerprint,
   closeBond,
   decodeJwt,
   exportJWK,
+  fingerprintOf,
   generateKeyPair,
   hashReceipt,
   importJWK,
@@ -1375,10 +1408,12 @@ export {
   resolveKeys,
   signFreeze,
   signLock,
+  signStamp,
   verifyAttestedLock,
   verifyBond,
   verifyChain,
   verifyClosure,
   verifyLock,
+  verifyStamp,
   withinLock
 };

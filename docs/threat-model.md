@@ -24,10 +24,12 @@ the protection breaks.
 | T16 | A shared limit is refilled or raised | The Lock is sent again, or signed by another key | The code comes from the Lock; only the key in the Lock's header can sign it | `limits.test.mjs` |
 | T17 | A tricked agent skips the check | "Ignore Revoka and book" | The site's own code calls `spend()`, which fails closed | `revoka/tests/revoka.test.mjs`, `lock.test.mjs` "shared Revoka limit" |
 | T18 | Another site opens Revoka's window to trick the visitor | A limit far too high | The window names the site and the terms, and a limit spends nothing by itself | `revoka.test.mjs` "always asks in Revoka's window" |
+| T19 | A record is backdated, or changed after Revoka signed it | A new fingerprint shown with an old stamp | The service sets the date, the first one stands, and the signature covers the fingerprint | `worker/test/stamps.test.mjs` |
 
 ## Out of scope (for this demo)
 
 - A compromised browser or device (it holds the wallet key).
 - A dishonest visitor (Revoka protects the visitor from the agent, not the site from the visitor).
 - A site that ignores Revoka entirely: Revoka gives evidence (Bonds, receipts), not enforcement, on such a site.
+- Whether a signed record is true. A stamp proves only when it existed.
 - A leaked limit code: whoever has it can read the limit's receipts or use it up, but never raise it.

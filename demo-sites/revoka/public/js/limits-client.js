@@ -1,6 +1,6 @@
-// Talks to Revoka ID about spending limits. The page, the shared reads and the signing
+// Talks to Revoka ID about spending limits and record stamps. The page, the shared reads and the signing
 // window all use this class, so they follow the same rules. It never touches the page.
-import { signLock, verifyChain, importJWK, WELL_KNOWN } from "../vendor/revoka-core.js";
+import { signLock, verifyChain, importJWK, WELL_KNOWN, verifyStamp, cleanFingerprint } from "../vendor/revoka-core.js";
 import { HOME, NETWORK_URL } from "./revoka-config.js";
 import { RevokaWallet } from "./revoka-wallet.js";
 
@@ -9,6 +9,8 @@ export class LimitsClient {
   static MAX_PURCHASES = 20;
   /** How long a limit may last, in minutes. The visitor sees it before signing. */
   static LIFETIMES = { 15: "15 minutes", 60: "1 hour", 1440: "24 hours" };
+
+  static STAMP_PROVES = "A record with this fingerprint existed by this time. It does not prove that its contents are true, or who wrote it.";
 
   constructor({ wallet = new RevokaWallet() } = {}) {
     this.wallet = wallet;
@@ -75,14 +77,42 @@ export class LimitsClient {
   async receipts(code) {
     const res = LimitsClient.answer(await this.http.get(this.url(code, "receipts")));
     if (!res.ok) return res;
+    const verified = await verifyChain(res.receipts, await this.publishedKeys());
+    return { ok: true, code: res.code, intact: verified.ok, problem: verified.reason, entries: res.receipts };
+  }
+
+  /** Sign the date on a record, from its fingerprint. The first date for a record stands. */
+  signRecord(fingerprint) {
+    return this.stamp(fingerprint, (clean) => this.http.post(`${this.issuer}/stamps`, { fingerprint: clean }));
+  }
+
+  /** Was a record with this fingerprint signed, and when? */
+  checkRecord(fingerprint) {
+    return this.stamp(fingerprint, (clean) => this.http.get(`${this.issuer}/stamps/${clean}`));
+  }
+
+  async stamp(fingerprint, send) {
+    const clean = cleanFingerprint(fingerprint);
+    if (!clean) return { ok: false, reason: "Give the record's SHA-256 fingerprint: 64 hex digits. Never send the record itself." };
+    const { body } = await send(clean);
+    if (!body?.ok) return { ok: false, reason: body?.error || "Revoka ID cannot be reached. Nothing was signed." };
+    try {
+      const { at } = await verifyStamp(body.stamp, clean, await this.publishedKeys(), { issuer: this.issuer });
+      return { ok: true, fingerprint: clean, signedAt: at, proves: LimitsClient.STAMP_PROVES, checkAt: `${this.issuer}/stamps/${clean}`, stamp: body.stamp };
+    } catch (error) {
+      return { ok: false, reason: `Revoka ID's answer did not verify: ${error.message}` };
+    }
+  }
+
+  /** :return: a lookup from key id to the public key that Revoka ID publishes. */
+  async publishedKeys() {
     const published = await this.http.get(`${this.issuer}${WELL_KNOWN}`);
     const keys = published.body?.keys?.keys || [];
-    const verified = await verifyChain(res.receipts, async (kid) => {
+    return async (kid) => {
       const jwk = keys.find((k) => k.kid === kid);
       if (!jwk) throw new Error("Revoka ID does not publish this key");
       return importJWK({ ...jwk, alg: "EdDSA" }, "EdDSA");
-    });
-    return { ok: true, code: res.code, intact: verified.ok, problem: verified.reason, entries: res.receipts };
+    };
   }
 
   url(code, op) {
@@ -96,6 +126,10 @@ export class LimitsClient {
   /** Receipts as an agent reads them: short, without the signatures. */
   static forAgent(result) {
     if (!result.ok) return result;
+    if (result.stamp) {
+      const { stamp, ...facts } = result;
+      return facts; // checkAt serves the signature; a model would only miscopy it
+    }
     const { entries, ...rest } = result;
     return { ...rest, total: entries.length, latest: entries.slice(-10).map(({ receipt: r }) => ({ at: new Date(r.at * 1000).toISOString(), event: r.event, ...r.data })) };
   }
@@ -106,7 +140,7 @@ export class LimitsClient {
       ok: true,
       page: HOME,
       networkUrl: NETWORK_URL,
-      needs: "Only amounts, a currency and a limit code. Never names, emails or card details.",
+      needs: "Only amounts, a currency and a limit code, or a record's fingerprint. Never names, emails or card details.",
       howToAdd: [
         "Add networkUrl to your agent's tools, its origin to allowed_peers, and a name for it in link_labels.",
         "Tell your agent to ask Revoka before it buys.",
@@ -116,6 +150,7 @@ export class LimitsClient {
       worksForAnySite: {
         signedLimit: "The visitor signs it in Revoka's own window. One limit can cover purchases on several sites.",
         check: "Any agent can ask whether a purchase fits. It is advice until the site's own code enforces it.",
+        signedRecord: "Send the SHA-256 fingerprint of your own record. Revoka signs and dates it, and anyone can check it later. It proves when the record existed, not that its contents are true.",
         receipts: "Every limit, check and recorded purchase is signed and linked to the one before, so an edit shows.",
       },
       needsTheSite: {

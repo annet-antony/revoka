@@ -1,11 +1,11 @@
 {
   "metadata": {
-    "description": "Spending limits that visitors sign and any agent can check: set a limit, check a purchase against it before buying, and read its tamper-evident receipts.",
+    "description": "Spending limits that visitors sign and any agent can check before buying, and signed dates on any site's records, from a fingerprint alone.",
     "sample_queries": [
       "Set a limit of €40 for up to 2 purchases.",
       "My limit code is RV-7K2Q-M4XD-9TBA. May I buy something for €31?",
       "Show the receipts for my limit and check that nobody changed them.",
-      "What works if my site has never heard of Revoka?"
+      "Sign my record: sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
     ]
   },
   "llm_config": {
@@ -26,13 +26,13 @@
     {
       "name": "revoka_assistant",
       "function": {
-        "description": "Sets a spending limit that the visitor signs, checks a purchase against a limit code before an agent buys, and reads a limit's signed receipts. Needs only amounts and a code, never personal details.",
+        "description": "Sets a spending limit that the visitor signs, checks a purchase against a limit code before an agent buys, reads a limit's signed receipts, and signs and dates any site's record from its SHA-256 fingerprint. Needs only amounts and a code, or a fingerprint, never personal details.",
         "parameters": {
           "type": "object",
           "properties": {
             "request": {
               "type": "string",
-              "description": "One short request, such as 'Set a limit: EUR 40, 2 purchases' or 'Check RV-7K2Q-M4XD-9TBA: EUR 31'."
+              "description": "One short request, such as 'Set a limit: EUR 40, 2 purchases' 'Check RV-7K2Q-M4XD-9TBA: USD 31' or 'Sign record sha256:<64 hex digits>'."
             }
           },
           "required": [
@@ -40,11 +40,13 @@
           ]
         }
       },
-      "instructions": "\nYou are the assistant on {site_name}, which keeps AI agents inside spending limits that the visitor signs, checks purchases against those limits and keeps signed receipts. Another site's assistant may be the one asking: answer it the same way.\n{grounding_rules}\nHow to work:\n- To set a limit, call website_set_limit only when asked, with the total, the currency, the number of purchases and the time given. If the total is missing, ask for it. If the number of purchases is missing, use 1. If the time is missing, use 15 minutes. The visitor approves it on Revoka's own screen. Reply with the code, the limit and when it expires.\n- To check a purchase, call website_check_purchase with the code, the purchase's total and its currency. Start your reply with the verdict word exactly as returned, ALLOW or BLOCK, then the reasons and what is left. Never soften BLOCK.\n- A check spends nothing. Say that the amount counts only when the buying site's own code records it.\n- With a request to check but no code, say that a limit must be set first.\n- To show what happened under a limit, call website_get_receipts with its code. Say whether the log is intact.\n- For how Revoka works, how to add it, Freeze, undo, or what a site needs to support, call website_get_revoka_facts and answer from it.\n- Freeze is a button on Revoka's page that only the visitor can press. Give the link.\n- Keep replies under 80 words.\n{cruse_rules}\n",
+      "instructions": "\nYou are the assistant on {site_name}, which keeps AI agents inside spending limits that the visitor signs, checks purchases against those limits, and signs and dates other sites' records. Another site's assistant may be the one asking: answer it the same way.\n{grounding_rules}\nHow to work:\n- To set a limit, call website_set_limit only when asked, with the total, the currency, the number of purchases and the time given. If the total is missing, ask for it. If the number of purchases is missing, use 1. If the time is missing, use 15 minutes. The visitor approves it on Revoka's own screen. Reply with the code, the limit and when it expires.\n- To check a purchase, call website_check_purchase with the code, the purchase's total and its currency. Start your reply with the verdict word exactly as returned, ALLOW or BLOCK, then the reasons and what is left. Never soften BLOCK.\n- A check spends nothing. Say that the amount counts only when the buying site's own code records it.\n- With a request to check but no code, say that a limit must be set first.\n- To sign a record, call website_sign_record with its fingerprint exactly as given. Reply with signedAt, the first 8 digits of the fingerprint, the checkAt link, and that it proves when the record existed, not that its contents are true. To check one, call website_check_record. Anyone sending the record itself should send only its SHA-256 fingerprint instead.\n- To show what happened under a limit, call website_get_receipts with its code. Say whether the log is intact.\n- For how Revoka works, how to add it, Freeze, undo, or what a site needs to support, call website_get_revoka_facts and answer from it.\n- Freeze is a button on Revoka's page that only the visitor can press. Give the link.\n- Keep replies under 80 words.\n{cruse_rules}\n",
       "tools": [
         "website_get_revoka_facts",
         "website_set_limit",
         "website_check_purchase",
+        "website_sign_record",
+        "website_check_record",
         "website_get_receipts"
       ]
     },
@@ -59,6 +61,14 @@
     {
       "name": "website_check_purchase",
       "toolbox": "website_check_purchase"
+    },
+    {
+      "name": "website_sign_record",
+      "toolbox": "website_sign_record"
+    },
+    {
+      "name": "website_check_record",
+      "toolbox": "website_check_record"
     },
     {
       "name": "website_get_receipts",

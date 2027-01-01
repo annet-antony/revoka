@@ -16,12 +16,14 @@
 // both spend the same money.
 import { importJWK, decodeProtectedHeader, calculateJwkThumbprint } from "jose";
 import { verifyLock } from "../../packages/revoka-js/src/lock.js";
+import { signStamp } from "../../packages/revoka-js/src/stamps.js";
 import { appendReceipt } from "../../packages/revoka-js/src/receipts.js";
 import { signingKey } from "./signing-key.js";
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // no I, L, O or U, which are easy to misread
 const CODE = /^RV-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
 const KEEP_MS = 30 * 24 * 3600 * 1000;
+const KEEP_STAMP_MS = 365 * 24 * 3600 * 1000;
 /** Most log entries one limit keeps, so a caller cannot grow it forever. */
 export const MAX_RECEIPTS = 100;
 /** Most purchases one limit can take back, so spending and releasing cannot go on forever. */
@@ -54,7 +56,7 @@ function siteOrigin(value) {
   }
 }
 
-/** One limit, or one wallet's Freeze state. Cloudflare runs one instance per name. */
+/** One limit, one wallet's Freeze state, or one record's stamp (stamps.js). Cloudflare runs one instance per name. */
 export class LimitLedger {
   constructor(state, env) {
     this.storage = state.storage;
@@ -75,7 +77,7 @@ export class LimitLedger {
     return Response.json(body, { status });
   }
 
-  /** Cloudflare calls this 30 days after the limit was made. */
+  /** Cloudflare calls this 30 days after the limit was made, or a year after a stamp. */
   async alarm() {
     await this.storage.deleteAll();
   }
@@ -90,6 +92,23 @@ export class LimitLedger {
     if (current && t <= current.t) return problem(409, "A newer freeze request was already recorded.");
     await this.storage.put("freeze", { frozen, t });
     return { status: 200, body: { frozen, t } };
+  }
+
+  async op_stampSet({ fingerprint, issuer }, now) {
+    let saved = await this.storage.get("stamp");
+    const first = !saved;
+    if (first) {
+      const key = await signingKey(this.env);
+      saved = { stamp: await signStamp({ fingerprint, issuer, now }, key.privateKey, key.kid), at: new Date(Math.floor(now / 1000) * 1000).toISOString() };
+      await this.storage.put("stamp", saved);
+      await this.storage.setAlarm?.(now + KEEP_STAMP_MS);
+    }
+    return { status: 200, body: { ok: true, fingerprint, ...saved, first } };
+  }
+
+  async op_stampGet({ fingerprint }) {
+    const saved = await this.storage.get("stamp");
+    return saved ? { status: 200, body: { ok: true, fingerprint, ...saved } } : problem(404, "Revoka has not signed a record with this fingerprint.");
   }
 
   async op_create({ limit }, now) {

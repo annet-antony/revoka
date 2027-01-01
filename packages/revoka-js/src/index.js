@@ -5,3 +5,4 @@ export * from './check.js';
 export * from './bonds.js';
 export * from './freeze.js';
 export * from './receipts.js';
+export * from './stamps.js';

@@ -11,6 +11,12 @@
 // agent can skip an instruction, but it cannot skip your code. It fails closed: when
 // Revoka cannot be reached, allowed is false.
 //
+// To get a signed date on a record of your own (only its fingerprint leaves the page):
+//
+//   const signed = await signRecord(JSON.stringify(record));   // keep the exact text
+//   const same = await signFingerprint(sha256hex);            // when you already have its SHA-256
+//   // { ok: true, at, stamp, checkAt }: it proves when the record existed, not that it is true
+//
 // ref is your own id for the purchase. Sending the same ref and total again counts once.
 // Send no names or other personal details. No dependencies. MIT licence.
 
@@ -60,3 +66,26 @@ export const check = ({ code, total, currency, ...options }) => ask("check", { c
 /** Record this purchase if it fits. Call it right before buying.
  * :return: as check(), and release(), which takes the purchase back when it did not happen. */
 export const spend = ({ code, total, currency, ref, ...options }) => ask("spend", { code, total, currency, ref, ...options });
+
+/**
+ * Sign and date a SHA-256 fingerprint you already have (64 hex digits).
+ * :return: { ok, fingerprint, at, stamp, checkAt } or { ok: false, reason }. When ok is false,
+ * keep your own seal and show the record as not signed by Revoka.
+ */
+export async function signFingerprint(fingerprint, { service = REVOKA_ID, send = fetch } = {}) {
+  try {
+    const res = await send(`${service}/stamps`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fingerprint }) });
+    const body = await res.json();
+    if (!body.ok || body.fingerprint !== fingerprint.toLowerCase()) return { ok: false, reason: body.error || "Revoka gave no clear answer." };
+    return { ok: true, fingerprint: body.fingerprint, at: body.at, stamp: body.stamp, checkAt: `${service}/stamps/${body.fingerprint}` };
+  } catch {
+    return { ok: false, reason: "Revoka cannot be reached, so the record was not signed." };
+  }
+}
+
+/** Sign and date a record, a text or bytes, which never leaves the page. Same return as signFingerprint(). */
+export async function signRecord(record, options) {
+  const bytes = typeof record === "string" ? new TextEncoder().encode(record) : record;
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return signFingerprint(Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join(""), options);
+}
